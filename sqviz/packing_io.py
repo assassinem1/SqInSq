@@ -13,7 +13,7 @@ MAX_LITERAL_CHARS = 100
 MAX_COORD = 1e4
 MAX_ANGLE = 100.0
 MAX_N = 1000
-REQUIRED = ("id", "n", "square_id", "x", "y", "angle")
+REQUIRED = ("n", "square_id", "x", "y", "angle")
 
 
 def check_decimal(s: str) -> str:
