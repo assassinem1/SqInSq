@@ -1,0 +1,100 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from sqviz.geometry import Sq, grid_squares
+from sqviz.packing_io import csv_text
+from sqviz.records import RecordStore
+from sqviz.watcher import ResultsWatcher
+
+FIXTURE = Path(__file__).resolve().parent.parent / "viewer" / "fixtures" / "geometry_cases.json"
+
+
+def diamond():
+    with open(FIXTURE, encoding="utf-8") as f:
+        lays = {lay["name"]: lay for lay in json.load(f)["layouts"]}
+    return [Sq.of(*s) for s in lays["n5 diamond, 1e-6 gaps"]["squares"]]
+
+
+class WatcherCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.results = root / "results"
+        self.best = root / "best"
+        self.results.mkdir()
+        self.who = "Wen W."
+        self.store = RecordStore(self.best, use_mpmath=False)
+        self.w = ResultsWatcher(self.results, self.store, lambda: self.who)
+
+    def write(self, name, puzzles):
+        (self.results / name).write_text(csv_text(puzzles), encoding="utf-8")
+
+    def names(self):
+        return [f.name for f in self.w.files()]
+
+    def test_unstable_file_not_ingested(self):
+        self.write("a.csv", {5: diamond()})
+        self.w.poll()
+        self.assertEqual(self.names(), [])           # first sighting
+        self.assertTrue(self.w.poll())
+        info = self.w.files()[0]
+        self.assertEqual(info.ns, [5])
+        self.assertEqual(info.ingest[5], "saved")
+        self.assertFalse(self.w.poll())              # nothing new
+        self.write("a.csv", {5: diamond(), 2: grid_squares(2)})   # size changes
+        self.w.poll()
+        self.assertEqual(self.w.files()[0].ns, [5])  # not re-processed yet
+        self.assertTrue(self.w.poll())
+        self.assertEqual(self.w.files()[0].ns, [2, 5])
+
+    def test_only_better_attempted(self):
+        self.write("a.csv", {5: diamond(), 2: grid_squares(2)})
+        self.w.poll()
+        self.w.poll()
+        self.assertEqual(self.w.files()[0].ingest, {5: "saved"})
+
+    def test_rejected_reason_recorded(self):
+        sqs = [Sq.of("0.5", "0.5", "0"), Sq.of("1.2", "0.5", "0.3")]
+        self.write("a.csv", {2: sqs})
+        self.w.poll()
+        self.w.poll()
+        self.assertEqual(self.w.files()[0].ingest[2], "Squares 0 and 1 overlap (float check)")
+
+    def test_deleted_file_removed(self):
+        self.write("a.csv", {5: diamond()})
+        self.w.poll()
+        self.w.poll()
+        (self.results / "a.csv").unlink()
+        self.assertTrue(self.w.poll())
+        self.assertEqual(self.names(), [])
+        self.assertTrue(list(self.best.rglob("*.csv")))
+
+    def test_no_author_then_reingest(self):
+        self.who = ""
+        self.write("a.csv", {5: diamond()})
+        self.w.poll()
+        self.w.poll()
+        self.assertEqual(self.w.files()[0].ingest[5], "no author set")
+        self.who = "Wen W."
+        self.w.reingest_all()
+        self.assertEqual(self.w.files()[0].ingest[5], "saved")
+
+    def test_parsed_unknown_name(self):
+        with self.assertRaises(KeyError):
+            self.w.parsed("../x.csv")
+
+    def test_parsed_known_and_to_json(self):
+        self.write("a.csv", {5: diamond()})
+        self.w.poll()
+        self.w.poll()
+        self.assertIn(5, self.w.parsed("a.csv").puzzles)
+        js = self.w.files()[0].to_json()
+        json.dumps(js)
+        self.assertEqual(js["ingest"], {"5": "saved"})
+
+
+if __name__ == "__main__":
+    unittest.main()
