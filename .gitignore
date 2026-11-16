@@ -1,0 +1,4 @@
+out/
+.superpowers/
+__pycache__/
+*.pyc
