@@ -82,6 +82,19 @@ class WatcherCase(unittest.TestCase):
         self.w.reingest_all()
         self.assertEqual(self.w.files()[0].ingest[5], "saved")
 
+    def test_undecodable_file_listed_and_does_not_block_others(self):
+        (self.results / "a_bad.csv").write_bytes(b"ÿþ")
+        self.write("b_good.csv", {5: diamond()})
+        self.w.poll()
+        self.w.poll()
+        by = {f.name: f for f in self.w.files()}
+        bad = by["a_bad.csv"]
+        self.assertTrue(bad.file_error.startswith("cannot read file:"), bad.file_error)
+        self.assertEqual(bad.ns, [])
+        self.assertEqual(bad.ingest, {})
+        self.assertEqual(by["b_good.csv"].ingest[5], "saved")
+        self.assertFalse(self.w.poll())   # bad file is not retried
+
     def test_parsed_unknown_name(self):
         with self.assertRaises(KeyError):
             self.w.parsed("../x.csv")

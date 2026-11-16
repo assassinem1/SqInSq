@@ -55,7 +55,10 @@ class ResultsWatcher:
         return ingest, saved_any
 
     def _process(self, name: str, st) -> bool:
-        parsed = parse_csv_file(self.dir / name)
+        try:
+            parsed = parse_csv_file(self.dir / name)
+        except ValueError as e:   # e.g. UnicodeDecodeError: list the file, don't retry until it changes
+            parsed = ParsedFile({}, {}, f"cannot read file: {e}")
         ingest, saved = self._ingest(name, parsed)
         self._parsed[name] = parsed
         self._stat[name] = (st.st_mtime_ns, st.st_size)
