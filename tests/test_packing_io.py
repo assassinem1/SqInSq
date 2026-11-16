@@ -53,6 +53,11 @@ class TestPackingIO(unittest.TestCase):
         p = parse_csv_text(HDR + "0,1001,0,0,0,0\n")
         self.assertEqual(p.file_error, "Row 2: n=1001 out of range [1, 1000]")
 
+    def test_id_column_not_required(self):
+        p = parse_csv_text("n,square_id,x,y,angle\n1,0,0.5,0.25,0.1\n")
+        self.assertIsNone(p.file_error)
+        self.assertEqual(p.puzzles[1], [Sq.of("0.5", "0.25", "0.1")])
+
     def test_one_bad_n_isolated(self):
         p = parse_csv_text(HDR + "0,1,0,0,0,0\n1,2,0,0,0,0\n")
         self.assertIn(1, p.puzzles)
