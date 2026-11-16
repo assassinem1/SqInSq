@@ -83,7 +83,7 @@ class WatcherCase(unittest.TestCase):
         self.assertEqual(self.w.files()[0].ingest[5], "saved")
 
     def test_undecodable_file_listed_and_does_not_block_others(self):
-        (self.results / "a_bad.csv").write_bytes(b"ÿþ")
+        (self.results / "a_bad.csv").write_bytes(b"\xff\xfe")
         self.write("b_good.csv", {5: diamond()})
         self.w.poll()
         self.w.poll()
