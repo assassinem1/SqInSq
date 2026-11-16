@@ -106,6 +106,13 @@ class TestCertified(unittest.TestCase):
         self.assertIs(pair_status(["1.70710678118654752440084436210481", "0.5", Q_TRUNC]), False)
         self.assertIs(pair_status(["1.70710678118654752440084436210482", "0.5", Q_TRUNC]), True)
 
+    def test_undecided_at_max_precision_rejected(self):
+        b = ["1.4" + "9" * 599, "0.5", "0"]  # overlap 1e-600, beyond 500 digits
+        self.assertIsNone(pair_status(b))
+        v = verify_layout(2, [Sq.of(*A), Sq.of(*b)])
+        self.assertFalse(v.ok)
+        self.assertEqual(v.reason, "Overlap undecidable at max precision")
+
     def test_exact_L(self):
         self.assertEqual(side_length_exact(layout("n9 grid")), 3.0)
 

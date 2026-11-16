@@ -8,7 +8,7 @@ from sqviz.geometry import Sq, classify, side_length
 
 NEED_MPMATH = "near-contact pairs need mpmath to certify: pip install mpmath"
 CERT_OVERLAP = "Squares overlap (certified)"
-CERT_UNDECIDED = "near-contact pairs still undecided at 500 digits (rejected)"
+CERT_UNDECIDED = "Overlap undecidable at max precision"
 AREA_TOL = 1e-7  # metric rejects L < sqrt(n) - 1e-7
 
 
