@@ -25,7 +25,7 @@ MAX_N = 1000
 
 def slugify(name: str) -> str:
     """Lowercase ASCII file-name slug; runs of other characters become one dash."""
-    s = re.sub(r"[^a-z0-9_]+", "-", name.strip().lower()).strip("-")
+    s = re.sub(r"[^a-z0-9_-]+", "-", name.strip().lower()).strip("-")
     if not s:
         raise ValueError(BAD_AUTHOR)
     return s

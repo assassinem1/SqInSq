@@ -51,6 +51,8 @@ class TestSlug(unittest.TestCase):
         self.assertEqual(slugify("Wen W."), "wen-w")
         self.assertEqual(slugify("  Zhang_Z  "), "zhang_z")
         self.assertEqual(slugify("N. Nguyen"), "n-nguyen")
+        self.assertEqual(slugify("a--b"), "a--b")
+        self.assertEqual(slugify("a - b"), "a---b")
 
 
 class TestSave(RecordsCase):
