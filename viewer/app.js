@@ -83,18 +83,26 @@
     opts.push({ value: 'builder', label: 'builder' });
     if (cur && cur.indexOf('best:') === 0) opts.push({ value: cur, label: cur });
     if (cur && cur.indexOf('local:') === 0) opts.push({ value: cur, label: cur });
-    sel.textContent = '';
-    opts.forEach(function (o) {
-      sel.appendChild(el('option', { value: o.value, text: o.label, title: o.title || '' }));
-    });
-    if (cur) sel.value = cur;
+    var key = JSON.stringify(opts);
+    if (key !== sel._key) {   // rebuilding closes an open dropdown, so only do it on change
+      sel._key = key;
+      sel.textContent = '';
+      opts.forEach(function (o) {
+        sel.appendChild(el('option', { value: o.value, text: o.label, title: o.title || '' }));
+      });
+    }
+    if (cur && sel.value !== cur) sel.value = cur;
   }
 
   function renderNSelect() {
     var sel = $('n'), ns = nsForSource(app.state.source || 'best');
-    sel.textContent = '';
-    ns.forEach(function (n) { sel.appendChild(el('option', { value: String(n), text: String(n) })); });
-    if (app.state.n !== null) sel.value = String(app.state.n);
+    var key = ns.join(',');
+    if (key !== sel._key) {
+      sel._key = key;
+      sel.textContent = '';
+      ns.forEach(function (n) { sel.appendChild(el('option', { value: String(n), text: String(n) })); });
+    }
+    if (app.state.n !== null && sel.value !== String(app.state.n)) sel.value = String(app.state.n);
   }
 
   // ---------- loading ----------
@@ -273,7 +281,8 @@
       if (changed) work.push(refreshRecords());
       if (first) {
         var newest = st.files.slice().sort(function (a, b) { return b.mtime - a.mtime; })[0];
-        Promise.all(work).then(function () { app.load(newest ? 'file:' + newest.name : 'best', null); });
+        Promise.all(work).then(function () { app.load(newest ? 'file:' + newest.name : 'best', null); })
+          .catch(function (e) { $('status').textContent = 'Load failed: ' + e.message; });
         return;
       }
       if (s.source && s.source.indexOf('file:') === 0 && !f) { app.load('best', null); return; }
@@ -281,9 +290,18 @@
         if (s.dirty) $('banner').hidden = false; else app.load(s.source, s.n);
       }
       if (changed || prevSlug !== st.author_slug) app.render();
-      if (changed) renderNSelect();
+      if (changed) {
+        renderNSelect();
+        // records changed: a best / best:<slug> view must follow them (n null picks the first listed n)
+        var isBest = s.source === 'best' || (s.source && s.source.indexOf('best:') === 0);
+        if (isBest && !s.dirty) {
+          Promise.all(work).then(function () { app.load(s.source, s.n); })
+            .catch(function (e) { $('status').textContent = 'Load failed: ' + e.message; });
+        }
+      }
     }).catch(function (e) {
-      $('status').textContent = 'Server unreachable: ' + e.message;
+      var box = $('status');
+      if (box) box.textContent = 'Server unreachable: ' + (e && e.message);
     });
   }
 
@@ -337,5 +355,5 @@
     setInterval(poll, POLL_MS);
   }
 
-  init();
+  if (location.search.indexOf('selftest') < 0) init();   // selftest page replaces the body; do not run the app
 })();
