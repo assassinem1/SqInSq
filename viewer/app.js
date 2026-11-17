@@ -6,7 +6,7 @@
   // All mutable page state lives here; app.editor (editor.js) edits app.state.
   var app = window.app = {
     state: { source: null, n: null, sqs: [], selection: new Set(), dirty: false, issue: null },
-    server: { counter: -1, author: '', authorSlug: null, mpmath: false, files: [] },
+    server: { counter: -1, author: '', authorSlug: null, mpmath: false, files: [], noAuthorPending: 0 },
     recordsData: null,          // last /api/records response
     local: {},                  // local CSV: n -> [[x, y, angle], ...] (strings)
     localName: null,
@@ -214,6 +214,8 @@
     if (msg) { sep(); add(msg.text, msg.cls); }
     if (!app.server.authorSlug) {
       sep();
+      var pending = app.server.noAuthorPending;   // results improvements held back (no author)
+      if (pending) add(pending + ' improvement' + (pending === 1 ? '' : 's') + ' not saved — ', 'warn');
       box.appendChild(el('a', { 'class': 'set-author', text: 'Set author name', onclick: setAuthor }));
     }
   }
@@ -286,9 +288,9 @@
   function poll() {
     return api('/api/state').then(function (st) {
       var first = app.server.counter < 0, changed = st.counter !== app.server.counter;
-      var prevSlug = app.server.authorSlug;
+      var prevSlug = app.server.authorSlug, prevPending = app.server.noAuthorPending;
       app.server = { counter: st.counter, author: st.author, authorSlug: st.author_slug,
-                     mpmath: st.mpmath, files: st.files };
+                     mpmath: st.mpmath, files: st.files, noAuthorPending: st.no_author_pending || 0 };
       if (first) st.files.forEach(function (f) { app.seenMtime[f.name] = f.mtime; });
       var s = app.state, f = s.source && s.source.indexOf('file:') === 0 ? fileByName(s.source.slice(5)) : null;
       renderSourceSelect();
@@ -304,7 +306,7 @@
       if (f && app.loadedMtime !== null && f.mtime !== app.loadedMtime) {
         if (s.dirty) $('banner').hidden = false; else app.load(s.source, s.n);
       }
-      if (changed || prevSlug !== st.author_slug) app.render();
+      if (changed || prevSlug !== st.author_slug || prevPending !== app.server.noAuthorPending) app.render();
       if (changed) {
         renderNSelect();
         // records changed: a best / best:<slug> view must follow them (n null picks the first listed n)
@@ -318,6 +320,15 @@
       var box = $('status');
       if (box) box.textContent = 'Server unreachable: ' + (e && e.message);
     });
+  }
+
+  // Timer entry: skip a tick while the previous poll is still in flight (busy server).
+  var polling = false;
+  function pollTick() {
+    if (polling) return;
+    polling = true;
+    var done = function () { polling = false; };
+    poll().then(done, done);
   }
 
   // ---------- toolbar ----------
@@ -367,8 +378,8 @@
     });
     showTab('records');
     window.addEventListener('resize', function () { app.view.resize(); });
-    poll();
-    setInterval(poll, POLL_MS);
+    pollTick();
+    setInterval(pollTick, POLL_MS);
   }
 
   if (location.search.indexOf('selftest') < 0) init();   // selftest page replaces the body; do not run the app

@@ -96,3 +96,24 @@ test('toCsv', () => {
   const csv = m.toCsv(m.fromRows([['0.5', '0.5', '0'], [LONG, '1.5', '0']]));
   assert.equal(csv, `id,n,square_id,x,y,angle\n0,2,0,0.5,0.5,0\n1,2,1,${LONG},1.5,0\n`);
 });
+
+test('wrapAngle reduces into (-pi, pi]', () => {
+  assert.equal(m.wrapAngle(Math.PI), Math.PI);
+  assert.equal(m.wrapAngle(-Math.PI), Math.PI);
+  assert.equal(m.wrapAngle(0), 0);
+  near(m.wrapAngle(3 * Math.PI / 2), -Math.PI / 2);
+  near(m.wrapAngle(-7), -7 + 2 * Math.PI);
+});
+
+test('edited angles stay bounded; unedited squares keep their strings', () => {
+  let sqs = m.fromRows([['0.5', '0.5', '0.3'], ['5', '5', '7.5']]);
+  for (let i = 0; i < 2000; i++) sqs = m.rotateSel(sqs, [0], 1, 0.5, 0.5);
+  assert.ok(sqs[0].a > -Math.PI && sqs[0].a <= Math.PI, String(sqs[0].a));
+  near(Math.cos(sqs[0].a), Math.cos(0.3 + 2000), 1e-9);
+  near(Math.sin(sqs[0].a), Math.sin(0.3 + 2000), 1e-9);
+  assert.deepEqual(m.toRows(sqs)[1], ['5', '5', '7.5']);   // |7.5| > pi but never edited
+  const typed = m.setField(sqs, [0], 'deg', 1e6);          // 1e6 deg = 17453 rad > metric's 100
+  assert.ok(Math.abs(typed[0].a) <= Math.PI);
+  near(Math.sin(typed[0].a), Math.sin(1e6 * Math.PI / 180), 1e-9);
+  assert.ok(Math.abs(Number(m.toRows(typed)[0][2])) <= Math.PI);
+});

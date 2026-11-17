@@ -24,6 +24,13 @@
 
   function snapValue(v, step) { return Math.round(v / step) * step; }
 
+  // Angle reduced into (-pi, pi]. Applied to edited angles only, so repeated rotations or a
+  // large typed theta never exceed the metric's |angle| <= 100 (same square geometrically).
+  function wrapAngle(a) {
+    var r = a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+    return r <= -Math.PI ? r + 2 * Math.PI : r;
+  }
+
   // Angle in degrees reduced to [0, 90) (squares have 90-degree symmetry).
   function displayDeg(a) {
     var d = ((a * 180 / Math.PI) % 90 + 90) % 90;
@@ -66,7 +73,7 @@
       var rx = q.x - cx, ry = q.y - cy;
       q.x = cx + c * rx - s * ry;
       q.y = cy + s * rx + c * ry;
-      q.a += dA;
+      q.a = wrapAngle(q.a + dA);
       q.xs = null; q.ys = null; q.as = null;
     });
   }
@@ -75,7 +82,7 @@
     return editSel(sqs, ids, function (q) {
       if (field === 'x') { q.x = value; q.xs = null; }
       else if (field === 'y') { q.y = value; q.ys = null; }
-      else if (field === 'deg') { q.a = value * Math.PI / 180; q.as = null; }
+      else if (field === 'deg') { q.a = wrapAngle(value * Math.PI / 180); q.as = null; }
       else throw new Error('unknown field: ' + field);
     });
   }
@@ -127,7 +134,7 @@
   }
 
   var api = { fmt: fmt, fromRows: fromRows, toRows: toRows, snapAngle: snapAngle,
-              snapValue: snapValue, displayDeg: displayDeg, newGrid: newGrid, centroid: centroid,
+              snapValue: snapValue, wrapAngle: wrapAngle, displayDeg: displayDeg, newGrid: newGrid, centroid: centroid,
               moveSel: moveSel, rotateSel: rotateSel, setField: setField, addSquare: addSquare,
               deleteSel: deleteSel, History: History, toCsv: toCsv };
   root.SQ = root.SQ || {};

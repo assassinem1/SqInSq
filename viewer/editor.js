@@ -79,9 +79,20 @@
     return !!an && n >= 1 && an.rep.overlapping.length === 0 && an.L < saveBaseline(n, bestL) - BEST_EPS;
   }
 
+  // "source" label sent with Save as record: where the builder layout was copied from
+  // (origin = the page source at the first edit; null for a fresh grid).
+  function sourceLabel(origin) {
+    if (!origin) return 'builder';
+    if (origin.indexOf('file:') === 0) return 'builder (from results/' + origin.slice(5) + ')';
+    if (origin.indexOf('local:') === 0) return 'builder (from local file ' + origin.slice(6) + ')';
+    if (origin === 'best') return 'builder (from team best)';
+    if (origin.indexOf('best:') === 0) return 'builder (from record of ' + origin.slice(5) + ')';
+    return 'builder';
+  }
+
   var api = { hitTest: hitTest, inBox: inBox, moveDelta: moveDelta, rotateDelta: rotateDelta,
               handlePos: handlePos, parseNum: parseNum, saveBaseline: saveBaseline, canSave: canSave,
-              HANDLE_PX: HANDLE_PX };
+              sourceLabel: sourceLabel, HANDLE_PX: HANDLE_PX };
   root.SQ = root.SQ || {};
   root.SQ.edit = api;
   if (typeof module !== 'undefined') { module.exports = api; return; }
@@ -96,6 +107,8 @@
     this.app = app;
     this.sqs = null;                         // builder working layout, kept while other sources are shown
     this.dirty = false;                      // builder edited since its last load / save
+    this.origin = null;                      // source the builder layout was copied from (null: grid)
+    this.saving = false;                     // Save as record request in flight
     this.history = new root.SQ.model.History();   // holds post-edit states; top = current builder layout
     this.primary = -1;                       // last clicked square: reference for angle snapping
     this.drag = null;
@@ -115,6 +128,7 @@
       this.sqs = root.SQ.model.newGrid(n);
       this.history.push(this.sqs);
       this.dirty = false;
+      this.origin = null;
     }
     return this.sqs;
   };
@@ -124,6 +138,7 @@
   Editor.prototype.ensureBuilder = function () {
     var app = this.app, s = app.state;
     if (s.source === 'builder') return;
+    this.origin = s.source;
     this.sqs = s.sqs;
     this.history.push(this.sqs);
     this.dirty = false;
@@ -173,6 +188,7 @@
     var n = parseNum(str);
     if (n === null || n !== Math.floor(n) || n < 1 || n > 1000) { this.say('New grid: n must be an integer 1..1000', 'bad'); return; }
     this.ensureBuilder();
+    this.origin = null;
     s.selection = new Set();
     this.setSqs(root.SQ.model.newGrid(n), true);
     this.app.view.fit();
@@ -187,9 +203,11 @@
     this.app.view.fit();
   };
 
+  // remove / nudge are ignored during a drag: the drag's frames rebuild from the pre-drag
+  // layout and would resurrect deleted squares or orphan the history state.
   Editor.prototype.remove = function () {
     var s = this.app.state, ids = sorted(s.selection);
-    if (!ids.length) return;
+    if (!ids.length || this.drag) return;
     this.ensureBuilder();
     s.selection = new Set();
     this.setSqs(root.SQ.model.deleteSel(s.sqs, ids), true);
@@ -197,7 +215,7 @@
 
   Editor.prototype.nudge = function (ux, uy, big) {
     var s = this.app.state, ids = sorted(s.selection);
-    if (!ids.length) return;
+    if (!ids.length || this.drag) return;
     var step = (this.gridStep() || 0.01) * (big ? 10 : 1);
     this.ensureBuilder();
     this.setSqs(root.SQ.model.moveSel(s.sqs, ids, ux * step, uy * step), true);
@@ -251,10 +269,14 @@
   };
 
   Editor.prototype.saveRecord = function () {
-    var self = this, app = this.app, rows = this.rowsOrSay(), seq;
+    var self = this, app = this.app, rows, seq;
+    if (this.saving) return;
+    rows = this.rowsOrSay();
     if (!rows) return;
+    this.saving = true;                      // disables the button (update) until the reply
     this.say('saving…'); seq = this.editSeq;
-    app.post('/api/record', { n: rows.length, squares: rows }).then(function (r) {
+    app.post('/api/record', { n: rows.length, squares: rows, source: sourceLabel(this.origin) }).then(function (r) {
+      self.saving = false;
       if (r.saved) {
         if (seq === self.editSeq) {             // no edits since the request: the shown layout is saved
           app.state.dirty = false;
@@ -263,7 +285,7 @@
         self.say('Saved as record (L=' + r.verdict.L.toFixed(10) + ')', 'good');
         app.refreshRecords();
       } else self.say('Not saved: ' + r.reason, 'bad');
-    }).catch(function (e) { self.say('save failed: ' + e.message, 'bad'); });
+    }).catch(function (e) { self.saving = false; self.say('save failed: ' + e.message, 'bad'); });
   };
 
   // ---- per-render UI (Square tab, Save button); cheap, no table rebuilds ----
@@ -276,7 +298,7 @@
 
   Editor.prototype.update = function (an) {
     var s = this.app.state;
-    $('save-record').disabled = !canSave(an, s.sqs.length, this.bestL(s.sqs.length));
+    $('save-record').disabled = this.saving || !canSave(an, s.sqs.length, this.bestL(s.sqs.length));
     this.updateSquareTab(false);
   };
 

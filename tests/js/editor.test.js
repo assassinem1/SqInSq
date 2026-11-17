@@ -88,3 +88,12 @@ test('canSave needs squares, no overlap and L below the baseline by 1e-12', () =
   assert.equal(ed.canSave(an(2.70710), 5, 2.70711), true);
   assert.equal(ed.canSave(null, 0, null), false);
 });
+
+test('sourceLabel names where the builder layout was copied from', () => {
+  assert.equal(ed.sourceLabel(null), 'builder');
+  assert.equal(ed.sourceLabel('file:run 7.csv'), 'builder (from results/run 7.csv)');
+  assert.equal(ed.sourceLabel('local:mine.csv'), 'builder (from local file mine.csv)');
+  assert.equal(ed.sourceLabel('best'), 'builder (from team best)');
+  assert.equal(ed.sourceLabel('best:zhang'), 'builder (from record of zhang)');
+  assert.equal(ed.sourceLabel('builder'), 'builder');
+});
