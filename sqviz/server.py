@@ -20,6 +20,10 @@ CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; c
                  ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8"}
 
 
+# viewer/ is code, beside viewer.py; --root is only the data folder
+DEFAULT_STATIC_DIR = Path(__file__).resolve().parent.parent / "viewer"
+
+
 class ApiError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -39,8 +43,10 @@ def resolve_author(root: Path, cli: Optional[str]) -> str:
 
 
 class App:
-    def __init__(self, root: Path, author: Optional[str], use_mpmath: Optional[bool] = None):
+    def __init__(self, root: Path, author: Optional[str], use_mpmath: Optional[bool] = None,
+                 static_dir: Optional[Path] = None):
         self.root = Path(root)
+        self.static_dir = Path(static_dir) if static_dir else DEFAULT_STATIC_DIR
         for d in ("results", "best", "out"):
             (self.root / d).mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
@@ -190,7 +196,7 @@ def make_handler(app: App):
 
         def _static(self, path: str) -> None:
             rel = unquote(path).lstrip("/") or "index.html"
-            base = (app.root / "viewer").resolve()
+            base = app.static_dir.resolve()
             try:
                 target = (base / rel).resolve()
             except (OSError, ValueError):
@@ -270,6 +276,21 @@ def _tick_loop(app: App, interval: float = 2.0) -> None:
         threading.Event().wait(interval)
 
 
+class _Server(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets a second socket bind an already-listening port.
+    allow_reuse_address = False
+
+
+def bind_server(handler_cls, port: int, tries: int = 10) -> ThreadingHTTPServer:
+    """Bind 127.0.0.1 on the first free port in port..port+tries-1."""
+    for p in range(port, port + tries):
+        try:
+            return _Server(("127.0.0.1", p), handler_cls)
+        except OSError:
+            continue
+    raise OSError(f"no free port in {port}..{port + tries - 1}")
+
+
 def main(argv: Optional[list] = None) -> None:
     ap = argparse.ArgumentParser(description="Packing Viewer local server")
     ap.add_argument("--port", type=int, default=8000)
@@ -279,15 +300,10 @@ def main(argv: Optional[list] = None) -> None:
     args = ap.parse_args(argv)
 
     app = App(Path(args.root).resolve(), args.author)
-    server = None
-    for port in range(args.port, args.port + 10):
-        try:
-            server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
-            break
-        except OSError:
-            continue
-    if server is None:
-        sys.exit(f"no free port in {args.port}..{args.port + 9}")
+    try:
+        server = bind_server(make_handler(app), args.port)
+    except OSError as e:
+        sys.exit(str(e))
     threading.Thread(target=_tick_loop, args=(app,), daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
     print(f"Packing Viewer on {url}  (exact check: {'on' if app.store.use_mpmath else 'off'})")

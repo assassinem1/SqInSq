@@ -10,7 +10,7 @@ from pathlib import Path
 
 from sqviz.packing_io import csv_text
 from sqviz.records import BAD_AUTHOR
-from sqviz.server import App, make_handler
+from sqviz.server import App, bind_server, make_handler
 from tests.test_watcher import diamond
 
 REPO = Path(__file__).resolve().parent.parent
@@ -22,7 +22,8 @@ class ServerCase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         shutil.copytree(REPO / "viewer", self.root / "viewer")
-        self.app = App(self.root, "Wen W.", use_mpmath=False)
+        self.app = App(self.root, "Wen W.", use_mpmath=False,
+                       static_dir=self.root / "viewer")
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.app))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self._stop)
@@ -63,9 +64,12 @@ class ServerCase(unittest.TestCase):
         self.assertEqual(self.req("/api/file?name=a.csv&n=x")[0], 400)
 
     def test_rejects_path_traversal(self):
+        (self.root / "secret.txt").write_text("secret", encoding="utf-8")
+        (self.root / "best").mkdir(exist_ok=True)
+        (self.root / "best" / "x.csv").write_text(csv_text({5: diamond()}), encoding="utf-8")
         self.assertEqual(self.req("/api/file?name=../best/x.csv&n=5")[0], 404)
-        self.assertEqual(self.req("/../sqviz/server.py")[0], 404)
-        self.assertEqual(self.req("/%2e%2e/sqviz/server.py")[0], 404)
+        self.assertEqual(self.req("/../secret.txt")[0], 404)
+        self.assertEqual(self.req("/%2e%2e/secret.txt")[0], 404)
         with urllib.request.urlopen(self.base + "/") as resp:
             self.assertEqual(resp.status, 200)
             self.assertIn("text/html", resp.headers["Content-Type"])
@@ -94,6 +98,12 @@ class ServerCase(unittest.TestCase):
             st, r = self.req("/api/record", {"n": 5, "squares": sq})
             self.assertFalse(r["saved"])
             self.assertIsNone(r["verdict"])
+
+    def test_port_fallback(self):
+        port = self.server.server_address[1]
+        other = bind_server(make_handler(self.app), port)
+        self.addCleanup(other.server_close)
+        self.assertEqual(other.server_address[1], port + 1)
 
     def test_bad_requests(self):
         self.assertEqual(self.req("/api/check", raw=b"{nope")[0], 400)
