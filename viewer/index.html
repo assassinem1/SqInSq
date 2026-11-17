@@ -1,1 +1,44 @@
-<h1>Packing Viewer</h1>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packing Viewer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="toolbar">
+  <label>Source <select id="source"></select></label>
+  <label>n <select id="n"></select></label>
+  <button id="open-csv" type="button">Open CSV…</button>
+  <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
+  <button id="export-csv" type="button">Export CSV</button>
+  <button id="build-sub" type="button">Build submission</button>
+  <!-- Task 9: snap and edit controls go here -->
+</header>
+<div id="banner" hidden>Source file changed — <a href="#" id="banner-reload">Reload?</a></div>
+<div id="status"></div>
+<main id="main">
+  <section id="canvas-wrap"><canvas id="canvas"></canvas></section>
+  <aside id="side">
+    <nav id="tabs">
+      <button type="button" data-tab="square">Square</button>
+      <button type="button" data-tab="records" class="active">Records</button>
+    </nav>
+    <div id="tab-square" class="tab" hidden><!-- Task 9: square editor --></div>
+    <div id="tab-records" class="tab"></div>
+  </aside>
+</main>
+<script src="geometry.js"></script>
+<script src="model.js"></script>
+<script src="canvas.js"></script>
+<script src="app.js"></script>
+<script>
+  if (location.search.indexOf('selftest') >= 0) {
+    var s = document.createElement('script');
+    s.src = 'selftest.js';
+    document.body.appendChild(s);
+  }
+</script>
+</body>
+</html>
