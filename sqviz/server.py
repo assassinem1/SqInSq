@@ -36,9 +36,10 @@ def resolve_author(root: Path, cli: Optional[str]) -> str:
         return cli
     try:
         out = subprocess.run(["git", "config", "user.name"], cwd=str(root), capture_output=True,
-                             text=True, encoding="utf-8", timeout=5)
-        return out.stdout.strip() if out.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
+                             timeout=5)
+        # bytes decoded leniently: a non-UTF-8 name must not stop the server from starting
+        return out.stdout.decode("utf-8", errors="replace").strip() if out.returncode == 0 else ""
+    except (OSError, ValueError, subprocess.SubprocessError):
         return ""
 
 
@@ -91,6 +92,19 @@ def _build(n: int, raw: list) -> list:
     return [build_square(n, i, *s) for i, s in enumerate(raw)]
 
 
+MAX_SOURCE = 200
+
+
+def _parse_source(value) -> str:
+    """Record "source" label sent by the page: printable text, at most MAX_SOURCE chars."""
+    if value is None:
+        return "builder"
+    if not isinstance(value, str):
+        raise ApiError(400, "source must be a string")
+    text = "".join(ch if ch.isprintable() else " " for ch in value).strip()[:MAX_SOURCE]
+    return text or "builder"
+
+
 def _int_param(q: dict, key: str) -> int:
     try:
         return int(q[key])
@@ -125,8 +139,19 @@ def make_handler(app: App):
                 raise ApiError(400, "JSON body must be an object")
             return data
 
+        def _check_host(self) -> None:
+            """Only the page's own origin: a rebound DNS name (evil.example -> 127.0.0.1)
+            arrives with a foreign Host header."""
+            port = self.server.server_address[1]
+            allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if port == 80:
+                allowed |= {"127.0.0.1", "localhost"}
+            if (self.headers.get("Host") or "").strip().lower() not in allowed:
+                raise ApiError(403, "forbidden: unexpected Host header")
+
         def _dispatch(self, fn) -> None:
             try:
+                self._check_host()
                 fn()
             except ApiError as e:
                 self._json({"error": e.message}, e.status)
@@ -154,6 +179,7 @@ def make_handler(app: App):
                 return {"counter": app.counter, "author": app.author,
                         "author_slug": app.author_slug(), "mpmath": app.store.use_mpmath,
                         "mpmath_version": certify.MPMATH_VERSION,
+                        "no_author_pending": app.watcher.pending_without_author(),
                         "files": [f.to_json() for f in app.watcher.files()]}
 
         def _file(self, q: dict) -> dict:
@@ -211,6 +237,11 @@ def make_handler(app: App):
             self._dispatch(self._post)
 
         def _post(self):
+            # a cross-site form or text/plain fetch cannot send application/json without a
+            # CORS preflight, which this server never answers
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                raise ApiError(415, "Content-Type must be application/json")
             path = urlparse(self.path).path
             if path == "/api/check":
                 return self._json(self._check(self._body()))
@@ -229,16 +260,18 @@ def make_handler(app: App):
             except ValueError as e:
                 return {"ok": False, "reason": str(e)}
             with app.lock:
-                return verify_layout(n, squares, use_mpmath=app.store.use_mpmath).to_json()
+                use_mpmath = app.store.use_mpmath
+            return verify_layout(n, squares, use_mpmath=use_mpmath).to_json()   # outside the lock
 
         def _save(self, body: dict) -> dict:
             n, raw = _parse_n(body.get("n")), _parse_squares(body.get("squares"))
+            source = _parse_source(body.get("source"))
             try:
                 squares = _build(n, raw)
             except ValueError as e:
                 return {"saved": False, "reason": str(e), "verdict": None}
             with app.lock:
-                res = app.store.try_save(n, squares, app.author, "builder")
+                res = app.store.try_save(n, squares, app.author, source)
                 if res.saved:
                     app.counter += 1
                 return res.to_json()

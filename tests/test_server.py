@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -7,10 +8,13 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
+from sqviz import server
 from sqviz.packing_io import csv_text
 from sqviz.records import BAD_AUTHOR
-from sqviz.server import App, bind_server, make_handler
+from sqviz.server import App, bind_server, make_handler, resolve_author
+from tests.test_records import diamond_1e5
 from tests.test_watcher import diamond
 
 REPO = Path(__file__).resolve().parent.parent
@@ -34,10 +38,12 @@ class ServerCase(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def req(self, path, body=None, raw=None, post=False):
+    def req(self, path, body=None, raw=None, post=False, headers=None):
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        r = urllib.request.Request(self.base + path, data=data,
-                                   method="POST" if (post or data is not None) else "GET")
+        method = "POST" if (post or data is not None) else "GET"
+        hdrs = {"Content-Type": "application/json"} if method == "POST" else {}
+        hdrs.update(headers or {})
+        r = urllib.request.Request(self.base + path, data=data, method=method, headers=hdrs)
         try:
             with urllib.request.urlopen(r) as resp:
                 return resp.status, json.loads(resp.read())
@@ -87,6 +93,70 @@ class ServerCase(unittest.TestCase):
         st, rec = self.req("/api/record?n=5")
         self.assertEqual((rec["slug"], rec["squares"]), ("wen-w", self.tri))
         self.assertEqual(self.req("/api/record?n=6")[0], 404)
+        self.assertEqual(recs["records"][0]["best"]["source"], "builder")   # default label
+
+    def test_save_source_label(self):
+        """The page names where a builder layout came from (finding M8)."""
+        worse = [[q.x_str, q.y_str, q.a_str] for q in diamond_1e5()]
+        st, r = self.req("/api/record", {"n": 5, "squares": worse, "source": "x\n" + "y" * 500})
+        self.assertTrue(r["saved"], r)
+        st, recs = self.req("/api/records")
+        self.assertEqual(recs["records"][0]["best"]["source"], "x " + "y" * 198)
+        label = "builder (from results/run 7.csv)"
+        st, r = self.req("/api/record", {"n": 5, "squares": self.tri, "source": label})
+        self.assertTrue(r["saved"], r)
+        st, recs = self.req("/api/records")
+        self.assertEqual(recs["records"][0]["best"]["source"], label)
+        st, r = self.req("/api/record", {"n": 5, "squares": self.tri, "source": 3})
+        self.assertEqual(st, 400)
+
+    def test_check_verifies_outside_app_lock(self):
+        owned = []
+        real = server.verify_layout
+
+        def spy(*a, **kw):
+            owned.append(self.app.lock._is_owned())
+            return real(*a, **kw)
+        with mock.patch.object(server, "verify_layout", side_effect=spy):
+            st, v = self.req("/api/check", {"n": 5, "squares": self.tri})
+        self.assertTrue(v["ok"])
+        self.assertEqual(owned, [False])
+
+    def test_post_needs_json_content_type(self):
+        """A cross-site form/text POST cannot change state (finding M3)."""
+        body = json.dumps({"name": "Mallory"}).encode()
+        for ctype in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data"):
+            st, r = self.req("/api/author", raw=body, headers={"Content-Type": ctype})
+            self.assertEqual(st, 415, ctype)
+        self.assertEqual(self.req("/api/submission", post=True, headers={"Content-Type": "text/plain"})[0], 415)
+        self.assertFalse((self.root / "out" / "submission.csv").exists())
+        self.assertEqual(self.app.author, "Wen W.")
+        st, r = self.req("/api/author", raw=body,
+                         headers={"Content-Type": "application/json; charset=utf-8"})
+        self.assertEqual((st, r["author"]), (200, "Mallory"))
+
+    def test_rejects_foreign_host(self):
+        """DNS-rebinding guard: only 127.0.0.1:<port> / localhost:<port> (finding M3)."""
+        port = self.server.server_address[1]
+        for host in ("evil.example", f"evil.example:{port}", "127.0.0.1:1"):
+            st, r = self.req("/api/author", {"name": "Mallory"}, headers={"Host": host})
+            self.assertEqual(st, 403, host)
+            self.assertEqual(self.req("/api/state", headers={"Host": host})[0], 403, host)
+        self.assertEqual(self.app.author, "Wen W.")
+        self.assertEqual(self.req("/api/state", headers={"Host": f"localhost:{port}"})[0], 200)
+        self.assertEqual(self.req("/api/state", headers={"Host": f"LOCALHOST:{port}"})[0], 200)
+
+    def test_state_counts_improvements_without_author(self):
+        """Finding M9: the page can say how many improvements wait for an author name."""
+        self.app.author = ""
+        (self.root / "results" / "a.csv").write_text(csv_text({5: diamond()}), encoding="utf-8")
+        self.app.tick()
+        self.app.tick()
+        st, state = self.req("/api/state")
+        self.assertEqual(state["no_author_pending"], 1)
+        self.req("/api/author", {"name": "Wen W."})
+        st, state = self.req("/api/state")
+        self.assertEqual(state["no_author_pending"], 0)
 
     def test_check_rejects_non_decimal(self):
         for bad in ("NaN", "Infinity", "", "1/2"):
@@ -120,6 +190,17 @@ class ServerCase(unittest.TestCase):
         st, r = self.req("/api/submission", post=True)
         self.assertTrue(r["path"].replace("\\", "/").endswith("out/submission.csv"))
         self.assertTrue(Path(r["path"]).exists())
+
+
+class TestResolveAuthor(unittest.TestCase):
+    def test_non_utf8_git_name(self):
+        """Finding M10: undecodable git output must not crash startup."""
+        done = subprocess.CompletedProcess(["git"], 0, stdout=b"W" + bytes([0xFF]) + b"en W.\n", stderr=b"")
+        with mock.patch.object(server.subprocess, "run", return_value=done):
+            self.assertEqual(resolve_author(Path("."), None), "W\ufffden W.")
+        with mock.patch.object(server.subprocess, "run", side_effect=OSError("no git")):
+            self.assertEqual(resolve_author(Path("."), None), "")
+        self.assertEqual(resolve_author(Path("."), "Cli"), "Cli")
 
 
 if __name__ == "__main__":
