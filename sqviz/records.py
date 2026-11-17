@@ -4,8 +4,8 @@ Each person only ever writes their own files, so Git merges never conflict.
 """
 import hashlib
 import json
-import os
 import re
+import sys
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -14,13 +14,15 @@ from typing import Optional
 
 from . import certify
 from .geometry import grid_squares
-from .packing_io import parse_csv_file, write_csv
+from .packing_io import atomic_write_text, csv_text, parse_csv_file, parse_csv_text, write_csv
 from .verify import Verdict, grid_L, grid_score, verify_layout
 
 BAD_AUTHOR = "author name has no usable characters for a file name; set a name with letters or digits"
 NO_AUTHOR = "no author set"
 EPS = 1e-12  # L tolerance for "better than"
 MAX_N = 1000
+VERIFY_VERSION = "1"  # part of the verify-cache key: bump when the verdict logic changes
+CHANGED = "record changed since verification"
 
 
 def slugify(name: str) -> str:
@@ -68,6 +70,7 @@ class RecordStore:
         self._lock = threading.RLock()
         self._cache = self._load_cache()
         self._cache_dirty = False
+        self._cache_error = None
         self._entries = {}       # csv path -> (signature, AuthorRecord)
         self._signature = None   # frozenset of (path, (csv sig, json sig))
         self.refresh()
@@ -82,14 +85,21 @@ class RecordStore:
         except (OSError, ValueError):
             return {}
 
-    def _save_cache(self) -> None:
-        if self.cache_path is None or not self._cache_dirty:
-            return
-        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.cache_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self._cache), encoding="utf-8")
-        os.replace(tmp, self.cache_path)
-        self._cache_dirty = False
+    def flush_cache(self) -> None:
+        """Write the verify cache if it changed. Called once per refresh() and per watcher poll,
+        never per save. A write failure is logged (once per distinct error), never raised."""
+        with self._lock:
+            if self.cache_path is None or not self._cache_dirty:
+                return
+            try:
+                atomic_write_text(self.cache_path, json.dumps(self._cache))
+            except OSError as e:
+                if str(e) != self._cache_error:
+                    self._cache_error = str(e)
+                    print(f"cannot write verify cache {self.cache_path}: {e}", file=sys.stderr)
+                return
+            self._cache_dirty = False
+            self._cache_error = None
 
     # ---- scanning ----------------------------------------------------
     @staticmethod
@@ -106,7 +116,9 @@ class RecordStore:
         if not self.best_dir.is_dir():
             return found
         for folder in sorted(self.best_dir.glob("n*")):
-            if not (folder.is_dir() and re.fullmatch(r"n\d+", folder.name)):
+            # only best/nNNNN/ (the folder name load() and try_save() use), n in 1..MAX_N
+            if not (folder.is_dir() and re.fullmatch(r"n\d{4}", folder.name)
+                    and 1 <= int(folder.name[1:]) <= MAX_N):
                 continue
             for csv_path in sorted(folder.glob("*.csv")):
                 found[csv_path] = (self._stat(csv_path), self._stat(csv_path.with_suffix(".json")))
@@ -118,6 +130,7 @@ class RecordStore:
             found = self._scan()
             signature = frozenset((str(p), s) for p, s in found.items())
             if signature == self._signature:
+                self.flush_cache()
                 return False
             entries = {}
             for path, sig in found.items():
@@ -125,20 +138,51 @@ class RecordStore:
                 entries[path] = old if old and old[0] == sig else (sig, self._build_record(path))
             self._entries = entries
             self._signature = signature
-            self._save_cache()
+            self.flush_cache()
             return True
 
-    def _verdict_fields(self, n: int, data: bytes, squares: list) -> dict:
-        key = hashlib.sha256(data).hexdigest() + ":" + ("mp" if self.use_mpmath else "float")
-        hit = self._cache.get(key)
-        if isinstance(hit, dict) and {"ok", "L", "score", "certified", "reason"} <= hit.keys():
-            return hit
-        v = verify_layout(n, squares, use_mpmath=self.use_mpmath)
+    def _update_entry(self, csv_path: Path) -> None:
+        """Rebuild one entry after our own write (no full rescan) and keep the scan signature
+        in step, so the next refresh() only reports changes made by others."""
+        sig = (self._stat(csv_path), self._stat(csv_path.with_suffix(".json")))
+        self._entries[csv_path] = (sig, self._build_record(csv_path))
+        self._signature = frozenset((str(p), s) for p, (s, _) in self._entries.items())
+
+    def _cache_key(self, data: bytes) -> str:
+        mode = "mp" if self.use_mpmath else "float"
+        return f"{hashlib.sha256(data).hexdigest()}:{mode}:v{VERIFY_VERSION}"
+
+    def _remember(self, data: bytes, v: Verdict) -> dict:
         fields = {"ok": v.ok, "L": v.L, "score": v.score, "certified": v.certified,
                   "reason": v.reason}
-        self._cache[key] = fields
+        self._cache[self._cache_key(data)] = fields
         self._cache_dirty = True
         return fields
+
+    def _verdict_fields(self, n: int, data: bytes, squares: list) -> dict:
+        """Verdict for the layout parsed from exactly `data` (cached by its sha256)."""
+        hit = self._cache.get(self._cache_key(data))
+        if isinstance(hit, dict) and {"ok", "L", "score", "certified", "reason"} <= hit.keys():
+            return hit
+        return self._remember(data, verify_layout(n, squares, use_mpmath=self.use_mpmath))
+
+    def read_verified(self, n: int, csv_path: Path) -> tuple:
+        """Read csv_path ONCE -> (squares, verdict fields, None), or (None, None, problem).
+
+        Hash, parse and verdict all come from the same bytes, so a cached verdict can never be
+        bound to different content."""
+        try:
+            data = csv_path.read_bytes()
+            parsed = parse_csv_text(data.decode("utf-8-sig"))
+        except (OSError, ValueError) as e:   # ValueError includes UnicodeDecodeError
+            return None, None, f"cannot read file: {e}"
+        problem = parsed.file_error or parsed.issues.get(n)
+        if not problem and set(parsed.puzzles) != {n}:
+            problem = f"file for n={n} contains puzzles {sorted(parsed.puzzles)}"
+        if problem:
+            return None, None, problem
+        squares = parsed.puzzles[n]
+        return squares, self._verdict_fields(n, data, squares), None
 
     def _build_record(self, csv_path: Path) -> AuthorRecord:
         n = int(csv_path.parent.name[1:])
@@ -158,18 +202,9 @@ class RecordStore:
             return AuthorRecord(n, slug, author, L, grid_score(n), source, saved_at,
                                 False, False, reason)
 
-        try:
-            data = csv_path.read_bytes()
-            parsed = parse_csv_file(csv_path)
-        except (OSError, ValueError) as e:
-            return invalid(f"cannot read file: {e}")
-        if parsed.file_error:
-            return invalid(parsed.file_error)
-        if n in parsed.issues:
-            return invalid(parsed.issues[n])
-        if set(parsed.puzzles) != {n}:
-            return invalid(f"file for n={n} contains puzzles {sorted(parsed.puzzles)}")
-        f = self._verdict_fields(n, data, parsed.puzzles[n])
+        _, f, problem = self.read_verified(n, csv_path)
+        if problem:
+            return invalid(problem)
         if not f["ok"]:
             return invalid(f["reason"], f["L"])
         return AuthorRecord(n, slug, author, f["L"], f["score"], source, saved_at,
@@ -230,18 +265,20 @@ class RecordStore:
             if verdict.L >= base - EPS:
                 return SaveResult(False, f"not better than current best L={base:.10f}", verdict)
             folder = self.best_dir / f"n{n:04d}"
-            write_csv(folder / f"{slug}.csv", {n: squares})
+            csv_path, json_path = folder / f"{slug}.csv", folder / f"{slug}.json"
+            text = csv_text({n: squares})
+            # these exact bytes carry `verdict`: seed the cache so the entry below is built
+            # from the file on disk without verifying the layout a second time
+            self._remember(text.encode("utf-8"), verdict)
+            atomic_write_text(csv_path, text)
             meta = {
                 "n": n, "L": verdict.L, "score": verdict.score, "author": author.strip(),
                 "source": source,
                 "saved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "certified": verdict.certified, "mpmath_version": certify.MPMATH_VERSION,
             }
-            json_path = folder / f"{slug}.json"
-            tmp = json_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-            os.replace(tmp, json_path)
-            self.refresh()
+            atomic_write_text(json_path, json.dumps(meta, indent=2))
+            self._update_entry(csv_path)   # cache is flushed by the next refresh() / poll
             return SaveResult(True, "saved", verdict)
 
 
@@ -250,20 +287,36 @@ class SubmissionReport:
     path: str
     total_score: float
     used_records: int
-    fallback: dict   # n -> reason the grid was used ("no record" / "record not better than grid")
+    fallback: dict   # n -> reason the grid was used: "no record", "record not better than grid",
+                     #      or "record changed since verification: <reason>"
 
 
 def build_submission(store: RecordStore, out_path: Path) -> SubmissionReport:
+    """Team best per n if it beats the grid, else the grid. Each used record file is read once
+    and verified for exactly those bytes, so only verified layouts are ever written."""
     puzzles, fallback, used, total = {}, {}, 0, 0.0
-    for n in range(1, MAX_N + 1):
-        rec = store.team_best(n)
-        if rec is not None and rec.L < grid_L(n) - EPS:
-            puzzles[n] = store.load(n, rec.slug)
-            total += rec.score
-            used += 1
-        else:
-            puzzles[n] = grid_squares(n)
-            total += grid_score(n)
-            fallback[n] = "no record" if rec is None else "record not better than grid"
+    with store._lock:
+        store.refresh()
+        for n in range(1, MAX_N + 1):
+            rec, squares = store.team_best(n), None
+            if rec is None:
+                fallback[n] = "no record"
+            elif not rec.L < grid_L(n) - EPS:
+                fallback[n] = "record not better than grid"
+            else:
+                path = store.best_dir / f"n{n:04d}" / f"{rec.slug}.csv"
+                squares, f, problem = store.read_verified(n, path)
+                if problem or not f["ok"]:
+                    squares, fallback[n] = None, f"{CHANGED}: {problem or f['reason']}"
+                elif not f["L"] < grid_L(n) - EPS:
+                    squares, fallback[n] = None, "record not better than grid"
+            if squares is None:
+                puzzles[n] = grid_squares(n)
+                total += grid_score(n)
+            else:
+                puzzles[n] = squares
+                total += f["score"]
+                used += 1
+        store.flush_cache()
     write_csv(out_path, puzzles)
     return SubmissionReport(str(out_path), total, used, fallback)

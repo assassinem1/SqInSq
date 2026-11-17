@@ -115,9 +115,21 @@ def csv_text(puzzles: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_csv(path: Path, puzzles: dict) -> None:
+def atomic_write_text(path: Path, text: str) -> None:
+    """UTF-8 write via <name>.tmp + os.replace; the tmp file is removed if anything fails."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(csv_text(puzzles), encoding="utf-8", newline="")
-    os.replace(tmp, path)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8", newline="")
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def write_csv(path: Path, puzzles: dict) -> None:
+    atomic_write_text(path, csv_text(puzzles))

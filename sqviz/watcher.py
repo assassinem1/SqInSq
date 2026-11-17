@@ -10,7 +10,7 @@ from typing import Callable, Optional
 
 from .geometry import side_length
 from .packing_io import ParsedFile, parse_csv_file
-from .records import RecordStore
+from .records import BAD_AUTHOR, NO_AUTHOR, RecordStore
 
 EPS = 1e-12  # L tolerance for "better than"
 
@@ -91,6 +91,7 @@ class ResultsWatcher:
                     except OSError:
                         continue   # vanished or locked mid-read; retry next poll
                     changed = True
+            self.store.flush_cache()   # saves during this poll only marked the cache dirty
             return changed
 
     def files(self) -> list:
@@ -100,6 +101,12 @@ class ResultsWatcher:
     def parsed(self, name: str) -> ParsedFile:
         with self._lock:
             return self._parsed[name]   # KeyError for unknown names
+
+    def pending_without_author(self) -> int:
+        """Improvements found but not saved because no usable author name is set."""
+        with self._lock:
+            return sum(1 for info in self._info.values() for reason in info.ingest.values()
+                       if reason in (NO_AUTHOR, BAD_AUTHOR))
 
     def reingest_all(self) -> None:
         with self._lock:

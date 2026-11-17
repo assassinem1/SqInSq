@@ -1,9 +1,12 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from sqviz import packing_io
 from sqviz.geometry import Sq
-from sqviz.packing_io import csv_text, parse_csv_file, parse_csv_text, write_csv
+from sqviz.packing_io import (atomic_write_text, csv_text, parse_csv_file, parse_csv_text,
+                              write_csv)
 
 HDR = "id,n,square_id,x,y,angle\n"
 LONG = "2.70710678118654752440084436210484903928483593768847"
@@ -94,6 +97,17 @@ class TestPackingIO(unittest.TestCase):
             self.assertEqual([r[0] for r in rows], ["0", "1", "2"])
             self.assertEqual([r[1] for r in rows], ["1", "2", "2"])
             self.assertEqual(list(f.parent.glob("*.tmp")), [])
+
+    def test_write_failure_leaves_no_tmp(self):
+        sq = Sq.of("0", "0", "0")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "out.csv"
+            with mock.patch.object(packing_io.os, "replace", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    write_csv(f, {1: [sq]})
+                with self.assertRaises(OSError):
+                    atomic_write_text(Path(d) / "m.json", "{}")
+            self.assertEqual(list(Path(d).iterdir()), [])
 
 
 if __name__ == "__main__":
