@@ -28,6 +28,13 @@ tr.sub .author { cursor: pointer; color: #1a5fb4; }
 tr.total td { font-weight: 600; }
 .toggle { cursor: pointer; user-select: none; }
 .hint { color: #666; padding: 6px; }
+.grp { display: inline-flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+input[type=text] { font: inherit; padding: 2px 4px; }
+input.invalid { border: 1px solid #c0392b; background: #fdecea; color: #c0392b; }
+#sq-fields label { display: flex; gap: 6px; align-items: center; padding: 3px 6px; }
+#sq-fields label > :first-child { min-width: 7em; }
+#sq-fields input { flex: 1; min-width: 0; font-family: Consolas, monospace; }
+#canvas { user-select: none; }
 @media (max-width: 800px) {
   #main { flex-direction: column; align-items: stretch; }
   #canvas-wrap { height: 60vh; }

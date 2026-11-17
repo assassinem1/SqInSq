@@ -14,7 +14,24 @@
   <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
   <button id="export-csv" type="button">Export CSV</button>
   <button id="build-sub" type="button">Build submission</button>
-  <!-- Task 9: snap and edit controls go here -->
+  <span class="grp">
+    <label title="Angle snap while rotating">θ step <input id="snap-angle" class="num" type="text" value="15" size="3">°
+      <input id="snap-angle-on" type="checkbox" checked></label>
+    <label title="Grid snap while moving">grid <input id="snap-grid" class="num" type="text" value="0.05" size="4">
+      <input id="snap-grid-on" type="checkbox" checked></label>
+  </span>
+  <span class="grp">
+    <button id="new-grid" type="button">New grid</button>
+    <button id="add-sq" type="button">Add</button>
+    <button id="del-sq" type="button" title="Delete / Backspace">Delete</button>
+    <button id="undo" type="button" title="Ctrl+Z">Undo</button>
+    <button id="redo" type="button" title="Ctrl+Y">Redo</button>
+    <button id="fit" type="button">Fit</button>
+  </span>
+  <span class="grp">
+    <button id="check-exact" type="button">Check exactly</button>
+    <button id="save-record" type="button" disabled>Save as record</button>
+  </span>
 </header>
 <div id="banner" hidden>Source file changed — <a href="#" id="banner-reload">Reload?</a></div>
 <div id="status"></div>
@@ -25,13 +42,22 @@
       <button type="button" data-tab="square">Square</button>
       <button type="button" data-tab="records" class="active">Records</button>
     </nav>
-    <div id="tab-square" class="tab" hidden><!-- Task 9: square editor --></div>
+    <div id="tab-square" class="tab" hidden>
+      <div id="sq-info" class="hint"></div>
+      <div id="sq-fields" hidden>
+        <label><span>x</span> <input id="sq-x" type="text" spellcheck="false" autocomplete="off"></label>
+        <label><span>y</span> <input id="sq-y" type="text" spellcheck="false" autocomplete="off"></label>
+        <label><span id="sq-deg-label">θ°</span> <input id="sq-deg" type="text" spellcheck="false" autocomplete="off"></label>
+        <div class="hint">Typed values are not snapped. Enter applies.</div>
+      </div>
+    </div>
     <div id="tab-records" class="tab"></div>
   </aside>
 </main>
 <script src="geometry.js"></script>
 <script src="model.js"></script>
 <script src="canvas.js"></script>
+<script src="editor.js"></script>
 <script src="app.js"></script>
 <script>
   if (location.search.indexOf('selftest') >= 0) {

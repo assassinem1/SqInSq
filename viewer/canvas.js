@@ -1,4 +1,5 @@
-// View-only canvas: y axis points up, so world->screen flips y.
+// Layout canvas: y axis points up, so world->screen flips y. setLayout redraws without
+// changing the view transform; only fit() (and resize) refits.
 (function (root) {
   var COLORS = { neutralFill: 'rgba(120,150,200,0.35)', neutralLine: '#445566',
                  overlapFill: 'rgba(220,50,50,0.55)', overlapLine: '#aa0000',
@@ -14,10 +15,27 @@
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(function () { self.resize(); }).observe(canvasEl);
     }
+    this.box = null;     // screen-space selection box [x0, y0, x1, y1] while box-selecting
     this.resize();
-    // Task 9: attach mouse handlers here (mousedown/move/up/wheel on this.canvas), using
-    // this.screenToWorld / this.worldToScreen and calling this.draw() after view changes.
+    // Wheel zooms around the cursor; select/move/rotate/pan handlers live in editor.js.
+    canvasEl.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var r = canvasEl.getBoundingClientRect();
+      var dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);   // lines/pages -> px
+      self.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-dy * 0.0015));
+    }, { passive: false });
   }
+
+  // Zoom by factor f keeping the world point under screen point (px, py) fixed.
+  CanvasView.prototype.zoomAt = function (px, py, f) {
+    var w = this.screenToWorld(px, py);
+    this.scale = Math.min(1e5, Math.max(0.5, this.scale * f));
+    this.ox = px - w[0] * this.scale;
+    this.oy = py + w[1] * this.scale;
+    this.draw();
+  };
+
+  CanvasView.prototype.panBy = function (dx, dy) { this.ox += dx; this.oy += dy; this.draw(); };
 
   CanvasView.prototype.resize = function () {
     var c = this.canvas, r = c.getBoundingClientRect();
@@ -55,6 +73,8 @@
   CanvasView.prototype.fit = function () {
     var w = this.canvas.width / this.dpr, h = this.canvas.height / this.dpr, b = this.bounds();
     if (b) {
+      var m = 0.6;   // world margin so the rotate handle (0.4 outside a selection) stays on screen
+      b = { minX: b.minX - m, minY: b.minY - m, maxX: b.maxX + m, maxY: b.maxY + m };
       var side = Math.max(b.maxX - b.minX, b.maxY - b.minY, 1e-9), pad = 24;
       this.scale = Math.max(1, Math.min((w - 2 * pad) / side, (h - 2 * pad) / side));
       this.ox = (w - (b.maxX - b.minX) * this.scale) / 2 - b.minX * this.scale;
@@ -101,6 +121,23 @@
         ctx.textBaseline = 'middle'; ctx.fillText(String(i), c[0], c[1]);
       }
     });
+
+    // Rotate handle beside the selection (position from SQ.edit, loaded after this file).
+    var h = this.selection.size && SQ.edit ? SQ.edit.handlePos(this.sqs, Array.from(this.selection)) : null;
+    if (h) {
+      var hp = this.worldToScreen(h[0], h[1]), r = SQ.edit.HANDLE_PX;
+      ctx.beginPath(); ctx.arc(hp[0], hp[1], r, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = COLORS.select; ctx.stroke();
+      ctx.beginPath(); ctx.arc(hp[0], hp[1], r / 2, -Math.PI / 2, Math.PI); ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (this.box) {
+      var bx = this.box;
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = COLORS.select; ctx.lineWidth = 1;
+      ctx.fillStyle = 'rgba(26,95,180,0.08)';
+      ctx.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]);
+      ctx.strokeRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]);
+      ctx.restore();
+    }
   };
 
   root.SQ = root.SQ || {};

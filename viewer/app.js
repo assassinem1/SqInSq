@@ -1,8 +1,9 @@
-// Page controller: sources, status line, Records tab, polling. View-only (editing is Task 9).
+// Page controller: sources, status line, Records tab, polling. Builder editing lives in editor.js
+// (app.editor), which works on app.state and calls back app.render / syncSelects / post.
 (function () {
   var POLL_MS = 2000, BUILDER_MAX_N = 1000;
 
-  // All mutable page state lives here; Task 9 adds editing on top of app.state.
+  // All mutable page state lives here; app.editor (editor.js) edits app.state.
   var app = window.app = {
     state: { source: null, n: null, sqs: [], selection: new Set(), dirty: false, issue: null },
     server: { counter: -1, author: '', authorSlug: null, mpmath: false, files: [] },
@@ -13,8 +14,12 @@
     loadedMtime: null,          // mtime of the file currently shown
     expanded: new Set(),        // n's whose per-author rows are open in Records
     loadToken: 0,
-    view: null
+    view: null,
+    editor: null
   };
+  // app.dirty: true after any builder edit since the last load or save (alias of state.dirty).
+  Object.defineProperty(app, 'dirty', { get: function () { return app.state.dirty; },
+                                        set: function (v) { app.state.dirty = !!v; } });
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -43,6 +48,7 @@
     return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
                        body: JSON.stringify(body) });
   }
+  app.post = post;
 
   // ---------- sources ----------
   function fileByName(name) {
@@ -106,9 +112,10 @@
   }
 
   // ---------- loading ----------
-  function setLayout(sqs, issue) {
+  function setLayout(sqs, issue, dirty) {
     var s = app.state;
-    s.sqs = sqs; s.issue = issue || null; s.selection = new Set(); s.dirty = false;
+    s.sqs = sqs; s.issue = issue || null; s.selection = new Set(); s.dirty = !!dirty;
+    app.editor.touch();
     app.render();
     app.view.fit();
   }
@@ -116,6 +123,8 @@
   // Load (source, n) into app.state; n null = keep current if listed, else first listed.
   app.load = function (source, n) {
     var s = app.state, ns = nsForSource(source);
+    // builder with no n asked for: keep its working layout (n = its square count)
+    if (source === 'builder' && (n === null || n === undefined) && app.editor.sqs) n = app.editor.sqs.length;
     if (n === null || n === undefined) n = ns.indexOf(s.n) >= 0 ? s.n : (ns.length ? ns[0] : null);
     s.source = source; s.n = n;
     var token = ++app.loadToken;
@@ -137,7 +146,8 @@
         done(SQ.model.fromRows(r.squares), null);
       }).catch(fail);
     } else if (source === 'builder') {
-      done(SQ.model.newGrid(n), null);   // Task 9 replaces this with the builder's own working layout
+      var bsqs = app.editor.builderLayout(n);
+      setLayout(bsqs, null, app.editor.dirty);
     } else if (source.indexOf('local:') === 0) {
       done(SQ.model.fromRows(app.local[n] || []), null);
     }
@@ -200,6 +210,8 @@
       sep(); add('best for n=' + s.n + ': ' + b.L.toFixed(5) + ' (' + b.author + ', ' + b.saved_at.slice(0, 10) + ', ' + b.source + ')');
     }
     sep(); add('exact check: ' + (app.server.mpmath ? 'on' : 'off'));
+    var msg = app.editor && app.editor.message;
+    if (msg) { sep(); add(msg.text, msg.cls); }
     if (!app.server.authorSlug) {
       sep();
       box.appendChild(el('a', { 'class': 'set-author', text: 'Set author name', onclick: setAuthor }));
@@ -261,12 +273,15 @@
     var an = app.analyze();
     app.view.setLayout(app.state.sqs, an && an.rep, app.state.selection);
     renderStatus(an);
+    app.editor.update(an);
   };
+  app.syncSelects = function () { renderSourceSelect(); renderNSelect(); };
 
   // ---------- polling ----------
   function refreshRecords() {
     return api('/api/records').then(function (d) { app.recordsData = d; renderRecords(); renderNSelect(); app.render(); });
   }
+  app.refreshRecords = refreshRecords;
 
   function poll() {
     return api('/api/state').then(function (st) {
@@ -331,6 +346,7 @@
 
   function init() {
     app.view = new SQ.CanvasView($('canvas'));
+    app.editor = new SQ.Editor(app);
     $('source').addEventListener('change', function () { app.load($('source').value, null); });
     $('n').addEventListener('change', function () { app.load(app.state.source, parseInt($('n').value, 10)); });
     $('export-csv').addEventListener('click', exportCsv);
