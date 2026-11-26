@@ -73,6 +73,43 @@ node --test "tests/js/*.test.js"
 python tests/make_grid_submission.py <out.csv>   # 500k-row grid file for a large-file check
 ```
 
+## The relay method (`sqrelay`)
+
+`sqrelay/` is a standalone implementation of the workflow that performed best in our experiments
+on n = 1..100: an integer program chooses a structure, an LP and an energy minimization polish it,
+and a relay of kicks and hops moves layouts between basins. The mathematics is in
+[docs/method.md](docs/method.md); independent test results are in
+[docs/verification.md](docs/verification.md).
+
+Needs Python 3.11 with numpy, scipy, numba, gurobipy (with a licence) and mpmath
+(conda env `sqinsq` on the development machine).
+
+```
+python -m sqrelay run --out out/run1 --n-max 100 --minutes 60 --workers 8
+python -m sqrelay run --out out/smoke --n-max 30 --minutes 4 --workers 8 --quick
+python -m sqrelay run --out out/warm --warm results/reference_n1_100.csv --minutes 20 --workers 8
+python -m sqrelay score results/reference_n1_100.csv -v
+python -m unittest tests.test_sqrelay
+```
+
+A run writes `submission.csv` (certified layouts for every n, the grid where nothing better was
+found), `summary.json`, `seeds/` and `log.jsonl` into its `--out` folder (`out/` is git-ignored).
+Open a `submission.csv` in the viewer by copying it into `results/`.
+
+| Module | Role |
+|---|---|
+| `geom.py` | separating-axis gaps, sides, signatures |
+| `candidates.py`, `structure.py` | candidate pools and the structure IP |
+| `lp.py` | translation LP and rotation SLP ("squeeze") |
+| `energy.py` | overlap energy, L-BFGS, compression |
+| `moves.py`, `search.py` | hops, kicks, polish, one relay slice |
+| `pipeline.py` | the phases, the book, the scheduler |
+| `store.py` | certification through `sqviz.verify`, CSV files |
+
+`results/reference_n1_100.csv` holds the best certified layouts from the experiments
+(score 6.310259; grid 7.672558; best known 6.304594). `data/best_known.json` holds published
+best-known side lengths, values only; the method does not read it.
+
 ## Attribution
 
 The certified overlap stage in `sqviz/certify.py` is ported from the Kaggle "Squares in Squares"
