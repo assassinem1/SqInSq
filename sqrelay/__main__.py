@@ -24,14 +24,22 @@ def cmd_run(a):
     if a.quick:           # coarse sweep for smoke tests: a few minutes instead of tens
         over.update(angles_deg=(45.0, 30.0, 20.0), offsets_45=4, offsets=3, L_step_45=0.04, L_step=0.06,
                     members_per_k=6, polish_seconds=6.0)
-    s = pipeline.run(a.out, warm=a.warm, **over)
+    try:
+        s = pipeline.run(a.out, warm=a.warm, **over)
+    except ValueError as e:                 # a bad --warm file: say what is wrong, write nothing
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     print(f"total score {s['total_score']:.6f} (grid {s['grid_score']:.6f}), "
           f"{s['n_below_grid']} n below the grid, {s['elapsed_seconds']:.0f} s -> {a.out}")
 
 
 def cmd_score(a):
     from . import geom, store
-    layouts = store.read_layouts(a.file)
+    try:
+        layouts = store.read_layouts(a.file)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     total, bad = 0.0, []
     known = {}
     if a.known and os.path.exists(a.known):
@@ -50,7 +58,11 @@ def cmd_score(a):
         if a.verbose and L < k - 1e-9:
             extra = f"  best known {known[n]:.6f}  diff {L - known[n]:+.2e}" if n in known else ""
             print(f"n={n:4d}  L={L:.9f}  grid {k}{extra}")
+    missing = [n for n in range(1, n_max + 1) if n not in layouts]
     print(f"score over n = 1..{n_max}: {total:.6f}   rejected layouts: {len(bad)}")
+    if missing:
+        shown = ", ".join(map(str, missing[:20])) + (" ..." if len(missing) > 20 else "")
+        print(f"{len(missing)} n not in the file, scored as the grid: {shown}")
     for n, reason in bad:
         print(f"  n={n}: {reason}")
     if known and all(n in known for n in range(1, n_max + 1)):

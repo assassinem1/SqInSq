@@ -228,5 +228,50 @@ class EndToEndTest(unittest.TestCase):
             self.assertTrue(all(store.verify(n, back[n]).ok for n in back))
 
 
+class RobustnessTest(unittest.TestCase):
+    """Defects found by the independent verification (docs/verification.md)."""
+
+    def test_bad_warm_file_fails_before_anything_is_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "out"
+            with self.assertRaisesRegex(ValueError, "not found"):
+                pipeline.Run(pipeline.Config(), out, warm=Path(d) / "missing.csv")
+            self.assertFalse(out.exists())
+            junk = Path(d) / "junk.csv"
+            junk.write_text("this is not a layout file\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                pipeline.Run(pipeline.Config(), out, warm=junk)
+            self.assertFalse(out.exists())
+
+    def test_score_lists_missing_n_and_rejects_overlap(self):
+        import contextlib
+        import io
+        from sqrelay.__main__ import main
+        with tempfile.TemporaryDirectory() as d:
+            part = Path(d) / "part.csv"
+            store.write_layouts(part, {5: store.certify(5, diamond5())[0]})   # exact contacts need finalize
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = main(["score", str(part), "--n-max", "6", "--known", "none"])
+            self.assertFalse(code)
+            self.assertIn("5 n not in the file", buf.getvalue())
+            bad = Path(d) / "bad.csv"
+            store.write_layouts(bad, {2: np.array([[0.5, 0.5, 0], [0.9, 0.5, 0]])})
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["score", str(bad)]), 1)
+
+    def test_short_budget_says_that_the_relay_was_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            import contextlib
+            import io
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                pipeline.run(d, n_max=5, minutes=0.01, workers=1, relay=True, angles_deg=(45.0,),
+                             offsets_45=2, L_step_45=0.04, members_per_k=0, polish_seconds=2.0)
+            self.assertIn("relay skipped", buf.getvalue())
+            self.assertIn("relay_skipped", (Path(d) / "log.jsonl").read_text(encoding="utf-8"))
+            self.assertTrue(store.verify(5, store.read_layouts(Path(d) / "submission.csv")[5]).ok)
+
+
 if __name__ == "__main__":
     unittest.main()

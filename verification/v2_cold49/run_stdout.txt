@@ -1,0 +1,17 @@
+{"t": 0.0, "event": "start"}
+{"t": 37.3, "event": "phase", "phase": "A1 lattice sweep", "seconds": 37.3, "total": 4.144161600664194, "n_below_grid": 14}
+{"t": 93.5, "event": "phase", "phase": "A2 multi-lattice members", "seconds": 56.0, "total": 4.143223847023783, "n_below_grid": 14}
+{"t": 94.6, "event": "phase", "phase": "B closure", "seconds": 0.9, "total": 4.143223847004357, "n_below_grid": 14}
+{"t": 96.0, "event": "phase", "phase": "C polish", "seconds": 1.0, "total": 4.125595580397375, "n_below_grid": 14}
+{"t": 96.6, "event": "phase", "phase": "B closure", "seconds": 0.4, "total": 4.125595580397375, "n_below_grid": 14}
+{"t": 216.9, "event": "improve", "n": 11, "L_before": 3.8867460337224946, "L": 3.877083592058822, "how": "loose_kick", "total": 4.122682244619456}
+{"t": 337.2, "event": "improve", "n": 17, "L_before": 4.7071067880149755, "L": 4.675530100091315, "how": "hop:lattice(t=45,a=0.000,b=0.125,L=4.720):shake", "total": 4.115023772877315}
+{"t": 337.2, "event": "improve", "n": 29, "L_before": 6.0, "L": 5.96037857119649, "how": "hop:del(double(k=6,j=3,line_r=2,L=6.000)):replace_hot", "total": 4.107666258152047}
+{"t": 457.6, "event": "improve", "n": 39, "L_before": 6.828427135695943, "L": 6.822875666723237, "how": "hop:del15(lattice(t=45,a=0.500,b=0.500,L=6.900)):shake", "total": 4.106777311646896}
+{"t": 578.1, "event": "improve", "n": 37, "L_before": 6.598831433370669, "L": 6.598619619832577, "how": "kick", "total": 4.106742489656238}
+{"t": 698.6, "event": "improve", "n": 29, "L_before": 5.96037857119649, "L": 5.953936564280484, "how": "hop:incumbent:shift_line", "total": 4.1055462389873085}
+{"t": 1059.5, "event": "improve", "n": 28, "L_before": 5.828427133513106, "L": 5.824444625703901, "how": "hop:lattice(t=45,a=0.500,b=0.500,L=5.840):retilt_group", "total": 4.104793615684498}
+{"t": 1785.3, "event": "phase", "phase": "D relay", "seconds": 1688.6, "total": 4.104793615628461, "n_below_grid": 15}
+{"t": 1786.1, "event": "phase", "phase": "B closure", "seconds": 0.4, "total": 4.104793615628461, "n_below_grid": 15}
+{"t": 1786.8, "event": "done", "total": 4.104793617365363, "n_below_grid": 15, "elapsed": 1786.7}
+total score 4.104794 (grid 4.861348), 15 n below the grid, 1787 s -> out/v2_cold49

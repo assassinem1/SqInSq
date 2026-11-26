@@ -1,0 +1,8 @@
+{"t": 0.0, "event": "start"}
+{"t": 2.2, "event": "phase", "phase": "A1 lattice sweep", "seconds": 2.1, "total": 1.731903535250785, "n_below_grid": 2}
+{"t": 2.7, "event": "phase", "phase": "A2 multi-lattice members", "seconds": 0.6, "total": 1.731903535250785, "n_below_grid": 2}
+{"t": 2.8, "event": "phase", "phase": "B closure", "seconds": 0.1, "total": 1.731903535250785, "n_below_grid": 2}
+{"t": 3.2, "event": "phase", "phase": "C polish", "seconds": 0.4, "total": 1.731903535250785, "n_below_grid": 2}
+{"t": 3.3, "event": "phase", "phase": "B closure", "seconds": 0.1, "total": 1.731903535250785, "n_below_grid": 2}
+{"t": 3.3, "event": "done", "total": 1.731903535250785, "n_below_grid": 2, "elapsed": 3.3}
+total score 1.731904 (grid 1.955510), 2 n below the grid, 3 s -> out/v4_relay05

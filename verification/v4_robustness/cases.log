@@ -1,0 +1,14 @@
+detA rc=0 wall=11.9163
+detB rc=0 wall=11.754
+nmax1 rc=0 wall=0.870717
+nmax2 rc=0 wall=0.872148
+nmax4 rc=0 wall=0.868404
+nmax5 rc=0 wall=3.2271
+nmax9 rc=0 wall=3.25773
+workers1 rc=0 wall=6.14728
+relay05 rc=0 wall=4.17205
+seed0 rc=0 wall=6.9578
+seed9 rc=0 wall=6.68283
+warm_overlap rc=0 wall=4.39203
+relay15 rc=0 wall=81.0162
+relay3_n30 rc=0 wall=172.234

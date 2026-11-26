@@ -491,11 +491,19 @@ the experiments, not from one run of this package. Section 13 records what the p
 **Reference layouts (from the experiments).** `results/reference_n1_100.csv`: score 6.310259 over
 $n = 1..100$ (grid 7.672558, best known 6.304594), all 100 layouts certified.
 
-**This package, cold start.** Independent runs are recorded in `docs/verification.md`. One smoke
-run made while writing the package: $n \le 30$, coarse sweep (`--quick`), 8 workers, 4 minutes: score 3.139284, against
-3.134893 for the reference layouts restricted to $n \le 30$. It reached the reference side at
-$n = 5, 10, 11, 17, 18, 19, 26, 27$ and left the grid at $n = 11$ and $n = 29$ unaided; it was
-behind at $n = 28$ (5.828427 vs 5.824445) and $n = 29$ (5.953937 vs 5.934342).
+**This package, cold start, no knowledge of best-known values.** Independent runs, verified by
+separate test agents (`docs/verification.md`):
+
+| Run | Grid | Cold-start run | Reference | Share of the reference gain |
+|---|---|---|---|---|
+| $n = 1..49$, 30 min, 5 workers | 4.861348 | 4.104794 | 4.095608 | 98.8% |
+| $n = 1..100$, 60 min, 6 workers | 7.672558 | 6.342721 | 6.310259 | 97.6% |
+
+In the $n = 1..100$ run, 23 non-square $n$ match the reference within $10^{-6}$, 13 are worse, none
+is better, and 54 are on the grid in both. The lattice sweep delivers about 95% of the gain in
+under two minutes; the relay adds the rest. The run did not reach the reference at
+$n = 50, 55, 71, 83$ (55 and 71 stayed on the grid): in the experiments those took several
+iterations with hand-selected climbers. Each figure is a single run.
 
 ## 14. Defaults
 
@@ -506,7 +514,7 @@ behind at $n = 28$ (5.828427 vs 5.824445) and $n = 29$ (5.953937 vs 5.934342).
 | Side step | 0.02 (45 degrees), 0.03 (others), from $k - 0.6$ | `L_step_45`, `L_step`, `L_from` |
 | Kept per count | 6 sides x 3 offsets | `keep_L`, `keep_per_L` |
 | Multi-lattice members per block | 24, sides up to $k + 0.09$ | `members_per_k`, `member_L_above` |
-| Line constraint | $r = 2$, interior lines, half of the members | `structure.add_line_limit` |
+| Line constraint | $r = 2$, interior lines ($1 + 10^{-6} < c < L - 1 - 10^{-6}$), half of the members | `structure.add_line_limit` |
 | Seeds per $n$ | 6, sides below $k + 0.12$ | `seeds_per_n`, `seed_above_grid` |
 | LP margin $\mu$ | $2\cdot10^{-9}$ | `lp.lp_step` |
 | Feasible energy | $10^{-22}$ | `energy.E_FEAS` |

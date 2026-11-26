@@ -1,0 +1,2 @@
+score over n = 1..100: 6.310259   rejected layouts: 0
+best-known score: 6.304594

@@ -1,0 +1,1 @@
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.ExecutablePath -like '*envs\sqinsq*' } | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine.Substring(0,[Math]::Min(110,$_.CommandLine.Length)))" }

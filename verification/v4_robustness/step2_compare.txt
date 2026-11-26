@@ -1,0 +1,5 @@
+{'file_error': None, 'n_puzzles': 100, 'rejected': [], 'wrongcount': [], 'score': 6.3102588383092755, 'below_grid': 36, 'n_below_grid_strict': 36, 'match_best': 29, 'beats_best': [], 'nonmono': []}
+max positive diff 0 n worse count 0
+violations >3e-9: []
+improved >1e-7: []
+total score 6.3102588383092755

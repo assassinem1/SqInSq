@@ -46,8 +46,8 @@ def finalize(P, margin: float = 2e-9) -> np.ndarray:
 
 def certify(n: int, P):
     """Return (layout, verdict) with verdict.ok True, or (None, verdict / None) if P cannot be
-    certified. The layout is tried as given first (exact contacts of axis-aligned squares
-    certify as they are), then after finalize."""
+    certified. The layout is tried as given first (exact contacts certify as they are when the
+    coordinates are exactly representable, as in the integer grid), then after finalize."""
     P = geom.normalize(P)
     if len(P) != n:
         return None, None
@@ -63,10 +63,22 @@ def certify(n: int, P):
 
 
 def read_layouts(path) -> dict:
-    """{n: layout} from a Kaggle-schema CSV (partial files are fine)."""
-    parsed = parse_csv_file(Path(path))
+    """{n: layout} from a Kaggle-schema CSV (partial files are fine).
+
+    Raises ValueError with a readable message if the file is missing, is not such a CSV, or
+    contains no usable puzzle.
+    """
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(f"layout file not found: {path}")
+    try:
+        parsed = parse_csv_file(path)
+    except (UnicodeDecodeError, OSError) as e:
+        raise ValueError(f"cannot read {path} as a layout CSV: {e}") from None
     if parsed.file_error:
-        raise ValueError(parsed.file_error)
+        raise ValueError(f"{path}: {parsed.file_error}")
+    if not parsed.puzzles:
+        raise ValueError(f"{path}: no valid puzzle found ({len(parsed.issues)} with issues)")
     return {n: from_sqs(sqs) for n, sqs in parsed.puzzles.items()}
 
 

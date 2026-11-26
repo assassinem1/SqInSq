@@ -159,10 +159,14 @@ def slack(P) -> np.ndarray:
 
 
 def fit(P, L: float) -> np.ndarray:
-    """Normalize P and map its centres affinely so that the bounding box has side L.
+    """Normalize P (side s) and rescale its centres towards side L:
 
-    Centre range [h, s - h] goes to [h, L - h] per axis: gaps are scaled, extents are kept.
-    The result may overlap when L is smaller than the side of P.
+        z -> h_i + (z - h_i) (L - 1) / (s - 1)        for z = x_i, y_i.
+
+    For axis-aligned squares (h = 1/2) this maps the centre range [1/2, s - 1/2] exactly onto
+    [1/2, L - 1/2]. A tilted square near the far wall can stick out of [0, L]^2 by a few
+    hundredths, and the result overlaps when L < s: it is a start for the energy minimization,
+    not a feasible layout.
     """
     P = normalize(P)
     s = side_length(P)

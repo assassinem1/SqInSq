@@ -142,7 +142,6 @@ def task_sweep(args):
 def task_members(args):
     """Phase A, random multi-lattice members for one k; half of them with the line limit."""
     k, cfg = args
-    rng = np.random.default_rng(1000 * cfg.seed + k)
     Ls = np.arange(k - 0.6, k + cfg.member_L_above + 1e-9, cfg.member_L_step)
     out = []
     for j in range(cfg.members_per_k):
@@ -204,6 +203,7 @@ def task_relay(args):
 class Run:
     def __init__(self, cfg: Config, out_dir, warm=None):
         self.cfg = cfg
+        warm_layouts = store.read_layouts(warm) if warm else {}   # fail before anything is written
         self.out = Path(out_dir)
         self.out.mkdir(parents=True, exist_ok=True)
         self.book = Book(cfg.n_max, cfg.seeds_per_n, cfg.seed_above_grid)
@@ -213,7 +213,7 @@ class Run:
         self._log = open(self.out / "log.jsonl", "a", encoding="utf-8")
         self.log(event="start", config=asdict(cfg))
         if warm:
-            for n, P in store.read_layouts(warm).items():
+            for n, P in warm_layouts.items():
                 if n <= cfg.n_max:
                     self.book.offer(P, f"warm:{Path(warm).name}")
             self.log(event="warm", file=str(warm), total=self.book.total())
@@ -244,12 +244,12 @@ class Run:
         t = time.perf_counter()
         K = geom.grid_side(self.cfg.n_max)
         tasks = [(k, a, self.cfg) for k in range(K, 2, -1) for a in self.cfg.angles_deg]
-        for res in pool.imap_unordered(task_sweep, tasks):
+        for res in pool.imap(task_sweep, tasks):
             self.absorb(res, "sweep")
         self.phase_done("A1 lattice sweep", t)
         if self.cfg.members_per_k:
             t = time.perf_counter()
-            for res in pool.imap_unordered(task_members, [(k, self.cfg) for k in range(K, 2, -1)]):
+            for res in pool.imap(task_members, [(k, self.cfg) for k in range(K, 2, -1)]):
                 self.absorb(res, "members")
             self.phase_done("A2 multi-lattice members", t)
 
@@ -263,7 +263,7 @@ class Run:
                 own = (self.book.best[n][1], self.book.best[n][2]) if n in self.book.best else None
                 if parents or own:
                     tasks.append((n, parents, own, self.cfg.seed + r))
-            new = sum(self.absorb(res, "closure") for res in pool.imap_unordered(task_closure, tasks))
+            new = sum(self.absorb(res, "closure") for res in pool.imap(task_closure, tasks))
             if new == 0:
                 break
         self.phase_done("B closure", t)
@@ -276,7 +276,7 @@ class Run:
             lay += [(P, tag) for L, P, tag, _ in seeds if n not in self.book.best or L > self.book.best[n][0] + 1e-9]
             if lay:                                    # grid-held n: only its seeds are squeezed
                 tasks.append((n, lay[:3], self.cfg.polish_seconds, n in self.book.best))
-        for res in pool.imap_unordered(task_polish, tasks):
+        for res in pool.imap(task_polish, tasks):
             self.absorb(res, "polish")
         self.phase_done("C polish", t)
 
@@ -393,9 +393,14 @@ class Run:
             self.closure(pool)
             self.polish(pool)
             self.closure(pool, rounds=1)
-            if cfg.relay and time.perf_counter() < self.deadline - 60:
+            left = self.deadline - time.perf_counter()
+            if cfg.relay and left > 60:
                 self.relay(pool)
                 self.closure(pool, rounds=1)
+            elif cfg.relay:                           # say so: a short budget must not look like a full run
+                self.log(event="relay_skipped", seconds_left=round(left, 1),
+                         reason="less than 60 s of the budget left after phases A-C")
+                print(f"relay skipped: {left:.0f} s of the budget left after phases A-C", flush=True)
         summary = self.write(final=True)
         self.log(event="done", total=summary["total_score"], n_below_grid=summary["n_below_grid"],
                  elapsed=summary["elapsed_seconds"])

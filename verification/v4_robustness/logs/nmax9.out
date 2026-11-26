@@ -1,0 +1,8 @@
+{"t": 0.0, "event": "start"}
+{"t": 1.5, "event": "phase", "phase": "A1 lattice sweep", "seconds": 1.5, "total": 1.1988675212331035, "n_below_grid": 1}
+{"t": 2.0, "event": "phase", "phase": "A2 multi-lattice members", "seconds": 0.4, "total": 1.1988675212331035, "n_below_grid": 1}
+{"t": 2.0, "event": "phase", "phase": "B closure", "seconds": 0.0, "total": 1.1988675212331035, "n_below_grid": 1}
+{"t": 2.3, "event": "phase", "phase": "C polish", "seconds": 0.3, "total": 1.1988675212331035, "n_below_grid": 1}
+{"t": 2.4, "event": "phase", "phase": "B closure", "seconds": 0.0, "total": 1.1988675212331035, "n_below_grid": 1}
+{"t": 2.4, "event": "done", "total": 1.1988675212331035, "n_below_grid": 1, "elapsed": 2.4}
+total score 1.198868 (grid 1.329853), 1 n below the grid, 2 s -> out/v4_nmax9
