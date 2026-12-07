@@ -430,10 +430,14 @@ for $n+1$.
    $L_{\text{try}}$ from (6); finish the ones that reach zero; keep the lowest-energy layout per
    signature and hop them round-robin, fewest visits first, 30 s per visit; finish every hit and
    recompute $L_{\text{try}}$.
-3. *Loose kicks* for the rest of the slice.
+3. *Loose kicks* for the rest of the slice, if the best layout is below the grid and at least
+   5 s are left.
 
 A grid incumbent gets no kicks at the start of its slice, because kicks cannot leave the grid.
-If a seed takes it below the grid during the slice, the loose kicks of step 3 do run.
+Its hop loop runs until 3 s before the end of the slice, so the loose kicks of step 3 normally
+do not run even if a seed takes it below the grid; they run only if the hop queue is empty early
+(every seed reached zero energy at screening or had the wrong size). The next slice of that $n$
+starts below the grid and has all three steps.
 
 **Certification.** Layouts are written only after `sqviz.verify` accepts them (a float pass, then
 interval arithmetic for near-contacts). Exact contacts of rotated squares can fail the certified
