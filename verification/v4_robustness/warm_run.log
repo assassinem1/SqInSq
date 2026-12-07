@@ -1,0 +1,15 @@
+{"t": 0.0, "event": "start"}
+{"t": 0.1, "event": "warm", "file": "results/reference_n1_100.csv", "total": 6.310258838432944}
+{"t": 24.9, "event": "phase", "phase": "A1 lattice sweep", "seconds": 24.8, "total": 6.310258838432944, "n_below_grid": 36}
+{"t": 215.9, "event": "phase", "phase": "A2 multi-lattice members", "seconds": 189.0, "total": 6.310258838432944, "n_below_grid": 36}
+{"t": 221.0, "event": "phase", "phase": "B closure", "seconds": 3.3, "total": 6.310258838432944, "n_below_grid": 36}
+{"t": 226.6, "event": "phase", "phase": "C polish", "seconds": 3.8, "total": 6.310258838432944, "n_below_grid": 36}
+{"t": 231.4, "event": "phase", "phase": "B closure", "seconds": 3.1, "total": 6.310258838432944, "n_below_grid": 36}
+{"t": 710.3, "event": "phase", "phase": "D relay", "seconds": 477.3, "total": 6.310258838309279, "n_below_grid": 36}
+{"t": 715.9, "event": "phase", "phase": "B closure", "seconds": 3.5, "total": 6.310258838309279, "n_below_grid": 36}
+{"t": 720.2, "event": "done", "total": 6.3102588383092755, "n_below_grid": 36, "elapsed": 720.0}
+total score 6.310259 (grid 7.672558), 36 n below the grid, 720 s -> out/v4_warm
+
+real	12m1.322s
+user	0m0.015s
+sys	0m0.000s

@@ -1,0 +1,14 @@
+41508 34108 C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe -m sqrelay run --out out/v2_cold49 --n-max 49 --minutes 30 --w
+41556 41508 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+21324 41508 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+4836 41508 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+27460 41508 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+26992 41508 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+41048 24088 C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe -m sqrelay run --out out/v3_cold100 --n-max 100 --minutes 60 -
+40752 41048 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+14056 41048 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+23620 41048 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+14388 41048 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+1400 41048 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+27772 41048 "C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe" "-B" "-c" "from multiprocessing.spawn import spawn_main; spa
+12884 39308 C:\Users\wwg20\anaconda3\envs\sqinsq\python.exe -c "import time; time.sleep(175)"

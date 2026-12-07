@@ -1,0 +1,17 @@
+detA puzzles 30 rej [] badcount [] score 3.231404 summary 3.231404 mism [] elapsed 11.0 cfg_min 5.0 phases [('A1', 4.4), ('A2', 4.3), ('B', 0.3), ('C', 0.9), ('B', 0.4)] below 7 False False False
+detB puzzles 30 rej [] badcount [] score 3.231404 summary 3.231404 mism [] elapsed 10.9 cfg_min 5.0 phases [('A1', 4.4), ('A2', 4.1), ('B', 0.4), ('C', 0.9), ('B', 0.4)] below 7 False False False
+nmax1 puzzles 1 rej [] badcount [] score 0.000000 summary 0.000000 mism [] elapsed 0.0 cfg_min 2.0 phases [('A1', 0.0), ('A2', 0.0), ('B', 0.0), ('C', 0.0), ('B', 0.0)] below 0 False False False
+nmax2 puzzles 2 rej [] badcount [] score 0.414214 summary 0.414214 mism [] elapsed 0.0 cfg_min 2.0 phases [('A1', 0.0), ('A2', 0.0), ('B', 0.0), ('C', 0.0), ('B', 0.0)] below 0 False False False
+nmax4 puzzles 4 rej [] badcount [] score 0.568914 summary 0.568914 mism [] elapsed 0.0 cfg_min 2.0 phases [('A1', 0.0), ('A2', 0.0), ('B', 0.0), ('C', 0.0), ('B', 0.0)] below 0 False False False
+nmax5 puzzles 5 rej [] badcount [] score 0.779569 summary 0.779569 mism [] elapsed 2.4 cfg_min 2.0 phases [('A1', 1.5), ('A2', 0.4), ('B', 0.0), ('C', 0.3), ('B', 0.0)] below 1 False False False
+nmax9 puzzles 9 rej [] badcount [] score 1.198868 summary 1.198868 mism [] elapsed 2.4 cfg_min 2.0 phases [('A1', 1.5), ('A2', 0.4), ('B', 0.0), ('C', 0.3), ('B', 0.0)] below 1 False False False
+workers1 puzzles 12 rej [] badcount [] score 1.731904 summary 1.731904 mism [] elapsed 5.3 cfg_min 3.0 phases [('A1', 3.0), ('A2', 1.2), ('B', 0.1), ('C', 0.7), ('B', 0.1)] below 2 False False False
+relay05 puzzles 12 rej [] badcount [] score 1.731904 summary 1.731904 mism [] elapsed 3.3 cfg_min 0.5 phases [('A1', 2.1), ('A2', 0.6), ('B', 0.1), ('C', 0.4), ('B', 0.1)] below 2 False False False
+relay15 puzzles 12 rej [] badcount [] score 1.731904 summary 1.731904 mism [] elapsed 80.1 cfg_min 1.5 phases [('A1', 2.2), ('A2', 0.6), ('B', 0.1), ('C', 0.5), ('B', 0.0), ('D', 76.5), ('B', 0.1)] below 2 False False False
+relay3 puzzles 30 rej [] badcount [] score 3.194343 summary 3.194343 mism [] elapsed 171.3 cfg_min 3.0 phases [('A1', 4.3), ('A2', 3.1), ('B', 0.4), ('C', 0.9), ('B', 0.5), ('D', 160.7), ('B', 0.5)] below 8 False False True
+seed0 puzzles 20 rej [] badcount [] score 2.461728 summary 2.461728 mism [] elapsed 6.1 cfg_min 4.0 phases [('A1', 3.0), ('A2', 1.5), ('B', 0.2), ('C', 0.8), ('B', 0.3)] below 5 False False False
+seed9 puzzles 20 rej [] badcount [] score 2.487969 summary 2.487969 mism [] elapsed 5.8 cfg_min 4.0 phases [('A1', 3.0), ('A2', 1.4), ('B', 0.2), ('C', 0.7), ('B', 0.2)] below 4 False False False
+warmov puzzles 12 rej [] badcount [] score 1.731904 summary 1.731904 mism [] elapsed 3.4 cfg_min 2.0 phases [('A1', 2.2), ('A2', 0.6), ('B', 0.0), ('C', 0.4), ('B', 0.1)] below 2 False False False
+submission byte-identical: True 510d6a39e3faf399aa2c74ac24734f46 510d6a39e3faf399aa2c74ac24734f46
+per-n diffs []
+totals 3.23140387617525 3.23140387617525
