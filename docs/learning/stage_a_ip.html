@@ -295,7 +295,7 @@ td.ok{color:var(--tls);font-weight:600}td.bad{color:var(--cori);font-weight:600}
 <tr><td>Binary</td><td>Each square is in or out; no halves.</td></tr>
 </tbody></table>
 <div class="def"><b>Exactness.</b> The conflict rows use the exact gap \(g\), so every feasible \(x\) is a real packing of \(\sum_cx_c\) squares in \([0,L]^2\), with overlaps at most \(10^{-9}\) (the <a href="#s15">translation LP</a> later adds a margin). The only approximation is <i>which</i> placements the pool offers.</div>
-<p>Solver: Gurobi, 1 thread, seed 0, no output. Time limit 5 s per single-lattice solve, 3 s per member solve; on a time limit the best set found is returned (still a valid packing, maybe not maximum). In the example the status is <code>OPTIMAL</code> in milliseconds.</p>
+<p>Solver: Gurobi, 1 thread, seed 0, no output. Each integer-program solve has a 60 s time limit by default. When the solver reaches the limit, it returns the best set found, if any. In the example the status is <code>OPTIMAL</code> in milliseconds.</p>
 </div>
 </div>
 </div></section>
@@ -393,7 +393,7 @@ td.ok{color:var(--tls);font-weight:600}td.bad{color:var(--cori);font-weight:600}
 <li><b>corners</b>: which of the four wall-anchored axis lattices of Step 5a are in the pool (11c).</li>
 <li><b>ragged</b>: extra axis columns or rows that sit off the wall grid (11c).</li>
 </ul>
-<p><code>build_pool</code> merges everything into one pool \(C\). Each candidate carries a <b>group id</b>: 0 or 1 for the lattice it came from, \(-1\) for axis squares. A lattice never conflicts with itself (Step 5b), so every conflict edge joins two different groups: lattice 0 with lattice 1, or a lattice with the axis squares. The IP is the one of Step 7: conflict rows, cover cliques, weights \(1\) (tilted) and \(1+10^{-4}\) (axis), a 3 s time limit, and for half of the members the line rule with \(r=2\).</p>
+<p><code>build_pool</code> merges everything into one pool \(C\). Each candidate carries a <b>group id</b>: 0 or 1 for the lattice it came from, \(-1\) for axis squares. A lattice never conflicts with itself (Step 5b), so every conflict edge joins two different groups: lattice 0 with lattice 1, or a lattice with the axis squares. The IP is the one of Step 7: conflict rows, cover cliques, weights \(1\) (tilted) and \(1+10^{-4}\) (axis), a 60 s time limit, and for half of the members the line rule with \(r=2\).</p>
 <p class="def">The kind describes the <b>pool</b>, not the answer. A "double" pool offers two tilted lattices; the IP may use squares from both, from one, or from neither. In a scan of all 48 members of blocks \(k=5,6\) (real runs), 59 kept layouts came from two-lattice pools, and only 9 of them used squares from both lattices.</p>
 <h3>11b. Which member, and at which sides</h3>
 <ul class="tight">
@@ -1402,7 +1402,7 @@ return best</pre>
 <section class="band" id="s39"><div class="wrap two">
 <div class="text">
 <h2>Step 39. Hops inside the relay, and finishing a hit</h2>
-<p>The relay (<code>method.md</code>, section 11; <a href="#p8">Part VIII</a> describes its driver) gives each target \(n\) time slices of 120 s. One slice runs <code>search.relay_slice</code>:</p>
+<p>The relay (<code>method.md</code>, section 11; <a href="#p8">Part VIII</a> describes its driver) gives each target \(n\) time slices of 240 s by default. One slice runs <code>search.relay_slice</code>:</p>
 <ul class="flow">
 <li><b>1 · kicks</b>If the incumbent is below the grid side: polish it, then tight kicks until 30% of the slice.</li>
 <li><b>2 · screen seeds</b>Fit every seed to \(L_{\text{try}}\) and minimise once. A seed that already reaches 0 is finished at once.</li>
@@ -1662,9 +1662,9 @@ return best</pre>
 <section class="band" id="s47"><div class="wrap two">
 <div class="text">
 <h2>Step 47. Kicks inside a relay slice</h2>
-<p>Step 39 described one <b>relay slice</b> for one \(n\) (<code>search.relay_slice</code>, 120 s by default). Kicks take its first and its last part:</p>
+<p>Step 39 described one <b>relay slice</b> for one \(n\) (<code>search.relay_slice</code>, 240 s by default). Kicks take its first and its last part:</p>
 <ul class="flow">
-<li><b>0–30% · tight kicks</b>Only if the incumbent is below the grid side. First one polish (6 s squeeze, 4 s compressions), then <code>kick_climb</code> until 30% of the slice (36 s).</li>
+<li><b>0–30% · tight kicks</b>Only if the incumbent is below the grid side. First one polish (6 s squeeze, 4 s compressions), then <code>kick_climb</code> until 30% of the slice (72 s with the default).</li>
 <li><b>30–80% · seeds and hops</b>Part V.</li>
 <li><b>80–100% · loose kicks</b><code>loose_kicks</code> on the best layout so far, if it is below the grid side and at least 5 s are left.</li>
 </ul>
@@ -1673,8 +1673,8 @@ return best</pre>
 <p><b>What kicks contributed.</b> In the cold-start run on \(n=1..100\) (<code>out/v3_cold100/log.jsonl</code>), 7 of the 14 improvements made in the relay came from kicks: tight kicks for \(n=11, 37, 70, 88\), loose kicks for \(n=39\) and twice for \(n=54\). <code>method.md</code> (section 12) traces both kick types back to the project's experiments, where tight kicks with polish improved 14 values of \(n\) and loose kicks took \(n=83\) to its best known side.</p>
 </div>
 <div>
-<figure class="panel" style="margin-bottom:10px"><svg class="d" id="kSlice" viewBox="0 0 420 150" role="img" aria-label="Timeline of a 120 second relay slice"></svg>
-<figcaption>One 120 s slice. Top: incumbent below the grid. Bottom: grid incumbent. Seeds and hops take the whole slice; loose kicks run only if the hop queue empties at least 5 s before the end (Step 59).</figcaption></figure>
+<figure class="panel" style="margin-bottom:10px"><svg class="d" id="kSlice" viewBox="0 0 420 150" role="img" aria-label="Timeline of a 240 second relay slice"></svg>
+<figcaption>One 240 s slice. The top row shows an incumbent below the grid. The bottom row shows a grid incumbent. Seeds and hops take the whole slice unless the hop queue empties early (Step 59).</figcaption></figure>
 <figure class="panel"><svg class="d" id="kFin" viewBox="0 0 420 230" role="img" aria-label="The n = 11 incumbent before and after the kick"></svg>
 <figcaption>Left: the incumbent before the kick loop, side 3.8867460, four squares tilted by \(41.6^\circ\). Right: the result, side 3.8770836, five squares tilted by \(40.2^\circ\). Same scale.</figcaption></figure>
 </div>
@@ -1843,7 +1843,7 @@ return best</pre>
 </div></section>
 
 <div class="band partbar" id="p8"><div class="wrap">
-<p class="kicker">Part VIII · the relay (Stage D): who gets the next 120 seconds</p>
+<p class="kicker">Part VIII · the relay (Stage D): who gets the next slice</p>
 <h2 style="margin:0 0 10px">Many counts, a few workers, one deadline: the relay</h2>
 <p class="text">Parts V–VII explained what happens <b>inside</b> one relay slice: hops (Part V), kicks (Part VI), and seeds made from other counts (Part VII). Part VIII is about the relay as a whole: the driver around the slices, <code>Run.relay</code> in <code>pipeline.py</code> (<code>method.md</code>, section 11), and the slice itself from start to end, which ties the pieces of Parts V–VII together. Many counts are waiting, there are only a few worker processes, and the run has a deadline. The driver decides which count gets the next free worker, gives it a slice, and files what comes back. Steps 54–61 go from the job as a whole, through the four parts of the driver (the book, the targets, the priority, the loop) and the slice it launches, to a real schedule slice by slice and the whole relay of the cold-start run.</p>
 </div></div>
@@ -1852,7 +1852,7 @@ return best</pre>
 <div class="text">
 <h2>Step 54. The job: 41 counts, 6 workers, 48 minutes</h2>
 <p>When the relay starts, Stages A–C have already run. In the cold-start run on \(n=1..100\) (<code>out/v3_cold100</code>), that took 711 s. At that point 33 counts had a layout below the grid side, and the score was 6.388418.</p>
-<p>The run had a budget of 60 minutes and 6 worker processes (<code>minutes=60</code>, <code>workers=6</code> in the configuration that the log records). So the relay had \(3600-711\approx2889\) s of wall-clock time, minus a little at the end (Step 58). A <b>worker</b> is a separate Python process. It runs one slice at a time while the main process waits and keeps the books. A <b>slice</b> is one call of <code>search.relay_slice</code> for one count \(n\), \(\tau=120\) s by default (<code>Config.slice_seconds</code>). So the relay has room for about</p>
+<p>The run had a budget of 60 minutes and 6 worker processes (<code>minutes=60</code>, <code>workers=6</code> in the configuration that the log records). So the relay had \(3600-711\approx2889\) s of wall-clock time, minus a little at the end (Step 58). A <b>worker</b> is a separate Python process. It runs one slice at a time while the main process waits and keeps the books. A <b>slice</b> is one call of <code>search.relay_slice</code> for one count \(n\). This run used \(\tau=120\) s. The current <code>Config.slice_seconds</code> defaults to 240 s. The recorded run had room for about</p>
 <div class="math">$$\frac{6\ \text{workers}\times 2889\ \text{s}}{120\ \text{s per slice}}\ \approx\ 144\ \text{slices}.$$</div>
 <p>The relay worked on 41 counts (Step 56 says which), so each got about 3.5 slices on average. Most slices find nothing: in this run, 14 slices gave a gain. The driver cannot know in advance which slice will be the lucky one. What it can do is spend time where a gain is worth most and has not yet been tried hard. That is the job of the loop in the figure.</p>
 <p><b>Notation for Part VIII.</b></p>
@@ -1971,21 +1971,21 @@ The list is then sorted by side and cut to the 6 smallest. So a new structure st
 
 <section class="band" id="s59"><div class="wrap two">
 <div class="text">
-<h2>Step 59. Inside one slice: what a worker does with its 120 seconds</h2>
+<h2>Step 59. Inside one slice</h2>
 <p>When the driver launches a slice (Step 58, part 3), a worker process runs <code>search.relay_slice(n, P_inc, seeds, seconds, seed)</code>; <code>task_relay</code> only unpacks the arguments. Parts of this function appeared before, seen from the hops (Step 39) and from the kicks (Step 47). This step goes through the whole call in order, and shows how it fits between the driver's launch and the driver's bookkeeping.</p>
 <p><b>What goes in.</b> Everything the slice knows comes from the driver at launch time:</p>
 <ul class="tight">
 <li><code>P_inc</code>: the book's layout for \(n\) (<code>Book.layout</code>): its best layout, or the grid if it has none (Step 55);</li>
 <li><code>seeds</code>: the list from <code>Run.relay_seeds</code>: the stored seeds of \(n\), deletions of the best layout of \(n+1\), or insertions from \(n-1\) (Step 52, Part VII);</li>
-<li><code>seconds</code>: \(\min(\tau,\ \text{deadline}-\text{now}-10)\), normally 120 (Step 58);</li>
+<li><code>seconds</code>: \(\min(\tau,\ \text{deadline}-\text{now}-10)\), with \(\tau=240\) s by default (Step 58);</li>
 <li><code>seed</code>: the number that starts the slice's own random stream, so two slices of the same count try different moves.</li>
 </ul>
 <p>The slice reads nothing else and writes nothing: it cannot see the book while it runs. Its only output is the returned result.</p>
 <p><b>One decision at the start.</b> The incumbent's side \(L_0\) is compared with the grid side \(k\). If \(L_0\ge k-10^{-9}\), the slice treats \(n\) as <b>on the grid</b>. This decision is made once and fixes the time plan below.</p>
 <ol class="flow">
-<li><b>1 · Polish and tight kicks</b>0 to 30% of the slice (36 s); skipped on the grid. <b>Only the incumbent</b> (the book's layout for \(n\)) goes through this phase; the seeds wait for phase 2. One <code>polish</code> (Step 31: squeeze for at most 6 s, compressions for at most 4 s), then <code>kick_climb</code> until 30% (Steps 40–45: inflate, kick, relax, compress, polish, simulated-annealing acceptance).</li>
+<li><b>1 · Polish and tight kicks</b>0 to 30% of the slice (72 s with the default). A grid incumbent skips this phase. <b>Only the incumbent</b> (the book's layout for \(n\)) goes through this phase. The seeds wait for phase 2. One <code>polish</code> (Step 31: squeeze for at most 6 s, compressions for at most 4 s), then <code>kick_climb</code> until 30% (Steps 40–45: inflate, kick, relax, compress, polish, simulated-annealing acceptance).</li>
 <li><b>2 · Screen the seeds</b>Starts after the kicks (at 0 on the grid). \(L_{\text{try}}=L_{\text{best}}-\delta(n,L_{\text{best}})\) from the slice's current best (Step 34). The pool is that best layout, labelled <code>incumbent</code>, then the seeds in the driver's order. A seed with the wrong number of squares is skipped. Each other one is fitted to \(L_{\text{try}}\) and minimised once. At zero energy it is finished at once (<code>seed:</code>…, as for \(n=68\) in the cold run). Otherwise it is kept if it has the lowest energy for its signature (Step 39).</li>
-<li><b>3 · Hop the queue</b>Until 80% of the slice (96 s); on the grid, until the end. Round robin, fewest visits first; each visit is one hop of at most 30 s at an \(L_{\text{try}}\) recomputed from the current best (Steps 33–38). A hit is finished (compress, then squeeze, Step 39) and labelled <code>hop:</code><i>seed</i><code>:</code><i>move</i>.</li>
+<li><b>3 · Hop the queue</b>Until 80% of the slice (192 s with the default). A grid incumbent gets until the end. The queue runs in round-robin order, fewest visits first. Each visit is one hop of at most 30 s at an \(L_{\text{try}}\) recomputed from the current best (Steps 33–38). A hit is finished (compress, then squeeze, Step 39) and labelled <code>hop:</code><i>seed</i><code>:</code><i>move</i>.</li>
 <li><b>4 · Loose kicks</b>The rest of the slice, only if the best layout is below the grid and at least 5 s are left: <code>loose_kicks</code> (Step 46), which polishes its best layout once at the end.</li>
 </ol>
 <p><b>Who goes through which phase.</b> Seeds are never polished or tight-kicked, whether \(n\) is on the grid or not. They enter at phase 2: each is screened once, and those that stay stuck are hopped. A seed is compressed and squeezed only through <code>finish</code>, when it reaches zero energy at screening or a hop hits. Its result reaches phase 4 only if it has become the slice's best layout. Below the grid, the incumbent goes through every phase: polish and tight kicks, then screening and hops as the first entry of the pool, then the loose kicks if it is still the best. On the grid it starts at phase 2 like a seed.</p>
@@ -2172,7 +2172,7 @@ The list is then sorted by side and cut to the 6 smallest. So a new structure st
 <tr><td>finish a hit: compress, then squeeze</td><td><code>finish</code></td><td><code>sqrelay/search.py:80</code></td></tr>
 <tr><td>one relay slice: kicks, screening, signature queue, 30 s hop visits</td><td><code>relay_slice</code></td><td><code>sqrelay/search.py:161</code> (<code>:194</code>, <code>:197</code>, <code>:214</code>)</td></tr>
 <tr><td>seeds for a slice: stored seeds, deletions of \(n+1\), insertion</td><td><code>Run.relay_seeds</code>, <code>insert_far</code></td><td><code>sqrelay/pipeline.py:297</code>, <code>sqrelay/moves.py:184</code></td></tr>
-<tr><td>slice length 120 s</td><td><code>Config.slice_seconds</code></td><td><code>sqrelay/pipeline.py:57</code></td></tr>
+<tr><td>default slice length 240 s</td><td><code>Config.slice_seconds</code></td><td><code>sqrelay/pipeline.py:57</code></td></tr>
 <tr><td colspan="3"><b>Part VI: kicks</b></td></tr>
 <tr><td>one kick: normalise, centres \(\times(1+\varepsilon)\), kick, relax (exit 1), compress, measure \(L'\)</td><td><code>_kick_once</code></td><td><code>sqrelay/search.py:91</code></td></tr>
 <tr><td>the four kick moves: swap, tilt, shift, replace</td><td><code>kick_move</code></td><td><code>sqrelay/moves.py:114</code></td></tr>
@@ -3176,11 +3176,11 @@ drawK();
  $('kLoose').innerHTML=o}
 
 /* ---- step 47: the slice timeline, and the result ---- */
-{const X=s=>20+s/120*380;let o='';
+{const X=s=>20+s/240*380;let o='';
  const seg=(a,b,y,col,lab,da)=>`<rect x="${X(a)}" y="${y}" width="${X(b)-X(a)}" height="30" fill="${col}" stroke="var(--grn)" stroke-width="1" ${da||''}/>`+T6((X(a)+X(b))/2,y+19,lab,'middle',11,'var(--ink)');
- o+=T6(20,16,'incumbent below the grid','start',11.5,'var(--ink)')+seg(0,36,22,'var(--tlf)','polish + tight kicks')+seg(36,96,22,'var(--l2f)','seeds and hops (Part V)')+seg(96,120,22,'var(--rgf)','loose');
- o+=T6(20,82,'grid incumbent','start',11.5,'var(--ink)')+seg(0,120,88,'var(--l2f)','seeds and hops (Part V), the whole slice');
- for(const s of[0,36,96,120])o+=T6(X(s),140,s+' s','middle',10.5);
+ o+=T6(20,16,'incumbent below the grid','start',11.5,'var(--ink)')+seg(0,72,22,'var(--tlf)','polish + tight kicks')+seg(72,192,22,'var(--l2f)','seeds and hops (Part V)')+seg(192,240,22,'var(--rgf)','loose');
+ o+=T6(20,82,'grid incumbent','start',11.5,'var(--ink)')+seg(0,240,88,'var(--l2f)','seeds and hops (Part V), the whole slice');
+ for(const s of[0,72,192,240])o+=T6(X(s),140,s+' s','middle',10.5);
  $('kSlice').innerHTML=o}
 {const sc=190/KD.L0,fa=pan6(10,22,sc,KD.L0),fb=pan6(220,22+(KD.L0-KD.Lt)*sc,sc,KD.Lt);
  $('kFin').innerHTML=T6(10,14,`before: L = ${KD.L0.toFixed(7)}`,'start',11.5,'var(--ink)')+lay6(fa,KD.L0,toS6(KD.P0),{})+T6(220,14,`after: L = ${KD.Lt.toFixed(7)}`,'start',11.5,'var(--ink)')+lay6(fb,KD.Lt,toS6(KD.Pt),{})}
@@ -3353,7 +3353,7 @@ const ST=[
   out:'as the first closure',cold:'1.2 s; score 6.389214 → 6.388418 (−0.000797)',steps:`${L9(52)}`},
  {big:'D',name:'relay',tools:'targets · priority · slices: kicks, seeds, hops',time:'2878 s',parts:'Parts V–VIII',
   offer:'slice results (relay:how)',read:'targets; best + seeds of n; best of n+1',
-  in:'at each launch: the targets and their sides, the best (or grid) layout of n, its seeds, deletions of the best of n + 1',does:'the driver gives 120 s slices to the targets by priority (7); a slice polishes and tight-kicks the incumbent only (if below the grid), screens the incumbent and the seeds at L_try, hops those that stay stuck, loose-kicks the best layout, and returns its best layout',
+  in:'at each launch: the targets and their sides, the best (or grid) layout of n, its seeds, deletions of the best of n + 1',does:'the driver gives slices to the targets by priority (7). The default slice is 240 s. A slice polishes and tight-kicks the incumbent if below the grid, screens the incumbent and the seeds at L_try, hops those that stay stuck, loose-kicks the best layout, and returns its best layout',
   out:'one layout per slice, tagged relay:kick, relay:hop:…, relay:seed:…, relay:loose_kick',cold:'2878.0 s, 144 slices (wave replay); score 6.388418 → 6.342854 (−0.045564); 14 gains; 33 → 34 below the grid',
   steps:`${L9(54)}–${L9(58)} (driver), ${L9(59)} (one slice), ${L9(32)}–${L9(39)} (hops), ${L9(40)}–${L9(47)} (kicks)`},
  {big:'B',name:'closure, 1 round',tools:'deletion · strip extension → LP',time:'1.0 s',parts:'Part VII',
@@ -3446,7 +3446,7 @@ const arrow8=id=>`<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" marke
 
 /* ---- step 55: the loop ---- */
 {let o=`<defs>${arrow8('x8ah')}</defs>`;
- const N={book:[210,46,'book','best + seeds per n'],tgt:[340,128,'targets','below grid + frontiers'],pri:[300,246,'priority','largest p_n first'],sl:[120,246,'slice','120 s on a free worker'],off:[80,128,'offer','file by n; update f_n, t_n']};
+ const N={book:[210,46,'book','best + seeds per n'],tgt:[340,128,'targets','below grid + frontiers'],pri:[300,246,'priority','largest p_n first'],sl:[120,246,'slice','a free worker runs it'],off:[80,128,'offer','file by n; update f_n, t_n']};
  const bw=128,bh=50;
  Object.values(N).forEach(([x,y,a,b])=>{o+=`<rect x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.3"/>`+T8(x,y-3,a,'middle',14,'var(--ink)','700')+T8(x,y+14,b,'middle',10.5)});
  const ar=(x1,y1,x2,y2,d='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--ink)" stroke-width="1.4"${d?` stroke-dasharray="${d}"`:''} marker-end="url(#x8ah)"/>`;

@@ -124,8 +124,8 @@ feasible $x$ is a packing of $\sum_c x_c$ squares in $[0,L]^2$ whose pairs overl
 test tolerance $10^{-9}$; the translation LP of section 5, which every selected layout goes through,
 removes that with its margin. Without the optional rows and with $w \equiv 1$, problem (2) is a
 maximum independent set in the conflict graph. The discretization only restricts *which* packings
-can be represented. Each solve has a time limit (5 s for single lattices, 3 s for members); a solve
-that hits it returns the best set found, which is still a valid packing but may not be maximum.
+can be represented. Each integer-program solve has a 60 s time limit by default. A solve that
+hits the limit returns the best set found, if any.
 
 **Weights.** $w_c = 1$ for tilted and $1 + 10^{-4}$ for axis candidates: among maximum sets the
 solver prefers axis squares, so tilted squares appear only when they add a square.
@@ -415,7 +415,7 @@ the grid and on the **frontier** of each block, the smallest $n$ still on the gr
 frontier falls, the next one becomes a target.
 
 **Priority.** With $s_n = L_n/\sqrt n - 1$, $f_n$ the number of consecutive slices without a gain
-above $10^{-7}$, $t_n$ the time already spent and $\tau$ the slice length (120 s), the free worker
+above $10^{-7}$, $t_n$ the time already spent and $\tau$ the slice length (240 s by default), the free worker
 takes the target with the largest
 
 $$p_n = \frac{s_n\, 2^{-f_n}}{1 + t_n/\tau}. \tag{7}$$
@@ -523,7 +523,7 @@ iterations with hand-selected climbers. Each figure is a single run.
 | LP margin $\mu$ | $2\cdot10^{-9}$ | `lp.lp_step` |
 | Feasible energy | $10^{-22}$ | `energy.E_FEAS` |
 | Hop deficit | $\max(2\cdot10^{-4}, 10^{-3}(L - \sqrt n))$ | `search.deficit` |
-| Slice | 120 s: 30% tight kicks, 50% hops, 20% loose kicks | `search.relay_slice` |
+| Slice | 240 s. Below the grid, 30% polish and tight kicks, 50% seed screening and hops, and 20% loose kicks | `Config.slice_seconds`, `search.relay_slice` |
 
 ## 15. Implementation notes
 
@@ -560,9 +560,9 @@ not feasible after compression and squeeze; a kick that does not relax to zero e
 write time, a best layout that fails certification (the grid is written for that $n$ and a
 `certify_failed` event is logged).
 
-**Time limits inside stages.** IP solve 5 s (single lattice) or 3 s (member); each LP 2 s; squeeze
-inside polish 20 s for the best layout and 10 s for seeds in phase C; squeeze in finish 20 s;
-compression inside a kick 5–6 s; one hop visit 30 s.
+**Time limits inside stages.** Each IP solve has a 60 s limit by default. Each LP has a 2 s limit.
+In phase C, the squeeze gets 20 s for the best layout and 10 s for seeds. The finish squeeze
+gets 20 s, compression inside a kick gets 5–6 s, and a hop visit gets 30 s.
 
 **Phase C** polishes at most three layouts per $n$: the best gets the full polish (squeeze and
 energy compression), the next two seeds a rotation squeeze only.

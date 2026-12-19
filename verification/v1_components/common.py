@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
 import numpy as np  # noqa: E402
+from sqrelay import structure as st  # noqa: E402
 
 OUT = os.path.join(HERE, "out")
 os.makedirs(OUT, exist_ok=True)
@@ -137,9 +138,9 @@ def loose_grid(rng, n, f, amax):
         amax *= 0.7
 
 
-def ip_layout(rng, Lrange=(2.7, 4.6), time_limit=5.0):
+def ip_layout(rng, Lrange=(2.7, 4.6), time_limit=st.IP_TIME_LIMIT_SECONDS):
     """Layout from the structure IP (tilted lattice(s) + axis squares). Returns (P, L)."""
-    from sqrelay import candidates as cand, structure as st
+    from sqrelay import candidates as cand
     L = float(rng.uniform(*Lrange))
     specs = [(float(rng.choice([45.0, rng.uniform(5, 85)])) * cand.DEG, float(rng.random()), float(rng.random()))
              for _ in range(int(rng.integers(1, 3)))]
