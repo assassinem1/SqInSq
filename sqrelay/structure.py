@@ -24,6 +24,7 @@ import scipy.sparse as sp
 from . import candidates as cand
 
 STATUS = {2: "OPTIMAL", 3: "INFEASIBLE", 9: "TIME_LIMIT", 15: "OBJ_STOP", 16: "BD_STOP"}
+IP_TIME_LIMIT_SECONDS = 60.0
 _ENV = None
 
 
@@ -95,7 +96,7 @@ class StructureIP:
         return nrow
 
     # ------------------------------------------------------------------ solves
-    def max_count(self, weights=None, target=None, time_limit=5.0):
+    def max_count(self, weights=None, target=None, time_limit=IP_TIME_LIMIT_SECONDS):
         """Maximum (weighted) number of squares. Returns (chosen indices, status, bound).
 
         target: stop as soon as `target` squares are found, or the bound proves it impossible.
@@ -125,7 +126,7 @@ class StructureIP:
         r.optimize()
         return r.ObjVal if r.Status == 2 else None
 
-    def solve_exact(self, n, weights=None, time_limit=5.0):
+    def solve_exact(self, n, weights=None, time_limit=IP_TIME_LIMIT_SECONDS):
         """Exactly n squares, maximizing weights @ x. Returns (indices or None, status)."""
         import gurobipy as gp
         m, x = self.m, self.x
@@ -142,7 +143,7 @@ class StructureIP:
 
 # ----------------------------------------------------------------------------- one-call helpers
 
-def lattice_fill(L, theta, a, b, time_limit=5.0):
+def lattice_fill(L, theta, a, b, time_limit=IP_TIME_LIMIT_SECONDS):
     """Single tilted lattice plus corner-anchored axis squares, chosen by a maximum independent
     set. Axis squares get weight 1 + 1e-4, so tilted squares appear only when they add a square.
 
@@ -154,7 +155,7 @@ def lattice_fill(L, theta, a, b, time_limit=5.0):
     return C[sel], status, int(tilted[sel].sum())
 
 
-def member_fill(L, member, line_r=0, min_tilted=0, target=None, time_limit=5.0):
+def member_fill(L, member, line_r=0, min_tilted=0, target=None, time_limit=IP_TIME_LIMIT_SECONDS):
     """Several lattices and optional ragged lines, with optional line limit and tilt floor.
 
     member: dict with "specs" (lattice tuples), "corners" (corner-set name), "ragged" (list).

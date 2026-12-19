@@ -59,7 +59,7 @@ for it in range(NP):
     K = int(math.floor(L + 1e-9))
     stat["pools"] += 1
     ip = st.StructureIP(C, tilted, gid)
-    sel, status, bound = ip.max_count(time_limit=10)
+    sel, status, bound = ip.max_count()
     if status != "OPTIMAL":
         stat["nonoptimal"] += 1
     S = C[sel]
@@ -81,7 +81,7 @@ for it in range(NP):
     # solve_exact
     nopt = len(sel)
     for nn in sorted({1, max(1, nopt - 2), max(1, nopt - 1), nopt}):
-        sol, s2 = ip.solve_exact(nn, time_limit=10)
+        sol, s2 = ip.solve_exact(nn)
         stat["exact_tested"] += 1
         if sol is None or len(sol) != nn:
             stat["exact_wrong_count"] += 1
@@ -90,7 +90,7 @@ for it in range(NP):
             if min_gap_ref(C[sol]) < -1e-9 and nn > 1:
                 stat["overlap_fail"] += 1
     if status == "OPTIMAL":
-        sol, s2 = ip.solve_exact(nopt + 1, time_limit=10)
+        sol, s2 = ip.solve_exact(nopt + 1)
         stat["infeasible_checked"] += 1
         if sol is not None:
             stat["infeasible_n_plus1_ok"] += 1
@@ -99,7 +99,7 @@ for it in range(NP):
     if K >= 3:
         ip2 = st.StructureIP(C, tilted, gid)
         rows = ip2.add_line_limit(L, r=2)
-        sel2, status2, _ = ip2.max_count(time_limit=10)
+        sel2, status2, _ = ip2.max_count()
         S2 = C[sel2]
         stat["line_pools"] += 1
         stat["line_rows_total"] += rows
@@ -134,7 +134,7 @@ for it in range(60):
     L, C, tilted, gid = rand_pool(rng2, (3.0, 4.6))
     K = int(math.floor(L + 1e-9))
     ip = st.StructureIP(C, tilted, gid)
-    sel, status, _ = ip.max_count(time_limit=10)
+    sel, status, _ = ip.max_count()
     tested += 1
     if line_scan_max(C[sel], L, 1e-6, 1e-8) > K - 2:
         viol_un += 1
@@ -175,7 +175,7 @@ for it in range(300):
             adj[j] |= 1 << i
     ref = exhaustive_mis(m, adj)
     ip = st.StructureIP(Cs, ts, gs_)
-    sel, status, _ = ip.max_count(time_limit=10)
+    sel, status, _ = ip.max_count()
     ntiny += 1
     sizes.append(m)
     if len(sel) != ref or status != "OPTIMAL":

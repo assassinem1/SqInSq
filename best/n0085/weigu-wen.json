@@ -1,0 +1,10 @@
+{
+  "n": 85,
+  "L": 9.742640704018793,
+  "score": 0.05673775414273585,
+  "author": "Weigu Wen",
+  "source": "results/reference_n1_100.csv",
+  "saved_at": "2026-12-07T20:59:41Z",
+  "certified": true,
+  "mpmath_version": "1.4.0"
+}

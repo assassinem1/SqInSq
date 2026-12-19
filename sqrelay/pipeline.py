@@ -54,7 +54,7 @@ class Config:
     seed_above_grid: float = 0.12
     # --- phases B-D
     closure_rounds: int = 2
-    slice_seconds: float = 120.0
+    slice_seconds: float = 240.0
     polish_seconds: float = 20.0
     relay: bool = True
 
@@ -150,7 +150,7 @@ def task_members(args):
         best = {}                                     # count -> (L, layout)
         for L in Ls:
             m = structure.random_member(np.random.default_rng([cfg.seed, k, j]), kind, float(L))
-            P, _, nt, _ = structure.member_fill(float(L), m, line_r=line_r, time_limit=3.0)
+            P, _, nt, _ = structure.member_fill(float(L), m, line_r=line_r)
             if nt and len(P) > (k - 1) ** 2 and len(P) not in best:
                 best[len(P)] = (float(L), P)          # sides ascend: first hit is the smallest
         for N, (L, P) in best.items():
