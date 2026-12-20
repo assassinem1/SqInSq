@@ -226,3 +226,40 @@ counts had a logged relay improvement after that checkpoint.
 
 To regenerate the SVG, PNG and PDF with Matplotlib, run
 `python verification/v6_warm1000_48h/plot_score.py` from the repository root.
+
+### Representative layouts at 48 hours
+
+Of the 1,000 final layouts, 401 beat the grid side $\lceil\sqrt{n}\rceil$. These six
+illustrate how tilted squares cluster, spread out or form bands. Each panel scales its
+own enclosing square to the same width. $L$ is the certified side in unit-square lengths.
+
+![Six packings below the grid side. The top row shows a central diamond, a single diagonal and twin diamonds. The bottom row shows seven isolated diamonds, two unequal bands and a double row extended with strips.](figures/layouts_48h.svg)
+
+**(a–c) Lattice searches.** The same 45° search produced three arrangements. At
+n = 109, four groups of axis-aligned squares surround a tilted 7 × 7 block. At n = 174,
+just 16 tilted squares separate two staircases. At n = 402, two tilted 5 × 5 blocks
+occupy opposite corners, leaving the centre axis-aligned. All three retained their
+stage A layouts through hour 48.
+
+**(d) Seven isolated diamonds.** Lattice searches produced an 848-square seed with a
+10° tilt. Continuous refinement allowed the angles to change. Transfer after Continuous
+refinement removed one square and compacted the rest. The final layout has seven
+isolated squares at 45° and 840 axis-aligned squares.
+
+**(e) Unequal diagonal bands.** During Stochastic Search (D), Basin hopping improved
+n = 300 at 6.05 h using a seed made by deleting one square from an n = 301 layout.
+A second hop shifted a line at 6.53 h. Perturbation and recompression gave the final
+improvement at 7.07 h. The longer band narrows near its upper end.
+
+**(f) Double row with added strips.** At n = 128, Perturbation and recompression
+improved the layout at 2.04 h and Basin hopping improved it again at 5.92 h. During
+final closure, Transfer added 12 squares across the top and 11 down the right, then
+compacted the result. This reduced the side for n = 151 from 12.8284 to 12.8251.
+
+The panels use the [final coordinates](../results/relay_1_1000_48h_w16_20261207.csv),
+the [48-hour source tags](../verification/v6_warm1000_48h/reports/48h.json) and the
+[logged improvements](../verification/v6_warm1000_48h/log.jsonl). The steps shown for
+Stochastic Search summarize winning moves. The log does not record every intermediate
+layout. To verify the six packings and regenerate the SVG, PNG and PDF, run
+`python -m verification.v6_warm1000_48h.plot_layouts` from the repository root with
+Matplotlib and mpmath installed.
