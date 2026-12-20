@@ -190,10 +190,39 @@ The two cold-start runs of section 3 were **not** repeated after these changes. 
 changes touches a solver or a search stage; the switch to ordered merging can change which of two
 equally good layouts is kept.
 
-## 7. Not verified
+## 7. Not verified in V1–V5
 
 * Run-to-run variation: each cold-start figure is a single run.
 * Scaling beyond n = 100.
 * Timings on an idle machine: the cold-start runs shared 16 threads with the other test agents.
 * The numbers quoted in `docs/method.md` section 12, which come from the experiments on branch
   `direction-testing`.
+
+## 8. V6: 48-hour warm start, n = 1–1000
+
+The 16-worker run reduced the total score from **27.575371 to 23.292112** (15.53%).
+The baseline includes the warm-start layouts. The all-grid score was 28.937670.
+
+![Score over 48 hours. The first 1.70 hours account for 95.6% of the decrease. The enlarged relay curve shows the remaining gain by move and the final closure.](figures/score_48h.svg)
+
+**Figure.** The lattice searches, closure, polish and second closure together lowered the
+score by about 4.09505 points before the relay began. The run saved no separate scores for
+those stages. Basin hopping accounted for 0.11446 of the 0.18622 points gained during
+the relay (61.46%). This includes both direct fits during seed screening and improvements
+found through subsequent hops. Perturbation and recompression combines tight and loose
+kicks for a decrease of 0.07171 points. Continuous refinement contributed 0.00005 points.
+The final closure saved another 0.00198 points by extending seven layouts with strips.
+
+**How the curve was reconstructed.** The filled markers come from the [certified
+checkpoints](../verification/v6_warm1000_48h/reports/). For each of 839 improvements in
+the [run log](../verification/v6_warm1000_48h/log.jsonl), the decrease is
+`(L_before − L) / sqrt(n)`. Each relay slice credits its full decrease to the move that
+returned its best layout. Earlier moves may have helped produce that layout.
+Adding the logged decreases before hour 3 back to the hour-3 score gives the estimated
+relay start of 23.48032. The log omits side changes of at most 1e-7 and precedes certification.
+The reconstructed scores agree with the hour-6 through hour-45 checkpoints within 0.000001.
+The last seven strip extensions are measured against hour 45, since none of those seven
+counts had a logged relay improvement after that checkpoint.
+
+To regenerate the SVG, PNG and PDF with Matplotlib, run
+`python verification/v6_warm1000_48h/plot_score.py` from the repository root.
